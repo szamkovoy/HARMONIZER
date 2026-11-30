@@ -44,8 +44,8 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
     blocks.push(image);parts.push(courseEmailImageHtml(image));
    }else{
     textCount+=1;
-    let html=course.slug==='planet-love'?courseEmailMarkdownHtml(fragment.markdown):courseMarkdownHtml(fragment.markdown);
-    if((course.slug==='make-dream'&&lessonPosition>=3)||course.slug==='planet-love'){
+    let html=course.slug==='planet-love'||course.slug==='creative-power'?courseEmailMarkdownHtml(fragment.markdown):courseMarkdownHtml(fragment.markdown);
+    if((course.slug==='make-dream'&&lessonPosition>=3)||course.slug==='planet-love'||course.slug==='creative-power'){
      if(fragments[fi+1]?.type==='image')html+=INLINE_IMAGE_TEXT_SPACER;
      if(fragments[fi-1]?.type==='image')html=INLINE_IMAGE_TEXT_SPACER+html;
     }

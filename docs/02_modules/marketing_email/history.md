@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/history
 title: Marketing Email History
-version: 1.53
-updated: 2026-11-28
+version: 1.54
+updated: 2026-11-30
 depends_on: [02_modules/marketing_email/spec]
 code_refs:
   [
@@ -26,6 +26,10 @@ code_refs:
     supabase/migrations/20261021132659_email_campaign_send_status_backfill.sql,
   ]
 ---
+
+## 2026-11-30 — Чеклист картинок учебных писем при переносе курса
+
+В `courses_migration_next_practicum_prompt.md` зафиксировано: inline-картинки письма на этапе Б заливаются в публичный Supabase Storage `email-assets` и попадают в отправку с прямым HTTPS (как `make-dream` / `planet-love`), без новых proxy-only схем. На этапе А в MD допустимы URL GetCourse.
 
 ## 2026-11-28 — Сергей подтвердил загрузку картинок и провёл рассылку
 

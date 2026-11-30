@@ -1,0 +1,428 @@
+{
+  "steps": [
+    {
+      "delayBlock": 1482349,
+      "delayName": "Урок 1",
+      "openBlock": 1482237,
+      "openName": "Открыт урок 1",
+      "mailBlock": 1482257,
+      "mailName": "Письмо с уроком 1"
+    },
+    {
+      "delayBlock": 1482254,
+      "delayName": "Урок 2",
+      "openBlock": 1482238,
+      "openName": "Открыт урок 2",
+      "mailBlock": 1482253,
+      "mailName": "Письмо с уроком 2"
+    },
+    {
+      "delayBlock": 1482256,
+      "delayName": "Урок 3",
+      "openBlock": 1482239,
+      "openName": "Открыт урок 3",
+      "mailBlock": 1482255,
+      "mailName": "Письмо с уроком 3"
+    },
+    {
+      "delayBlock": 1482258,
+      "delayName": "Урок 4",
+      "openBlock": 1482240,
+      "openName": "Открыт урок 4",
+      "mailBlock": 1482294,
+      "mailName": "Письмо с уроком 4"
+    },
+    {
+      "delayBlock": 1482259,
+      "delayName": "Урок 5",
+      "openBlock": 1482241,
+      "openName": "Открыт урок 5",
+      "mailBlock": 1482295,
+      "mailName": "Письмо с уроком 5"
+    },
+    {
+      "delayBlock": 1482260,
+      "delayName": "Урок 6",
+      "openBlock": 1482242,
+      "openName": "Открыт урок 6",
+      "mailBlock": 1482296,
+      "mailName": "Письмо с уроком 6"
+    },
+    {
+      "delayBlock": 1482261,
+      "delayName": "Урок 7",
+      "openBlock": 1482243,
+      "openName": "Открыт урок 7",
+      "mailBlock": 1482297,
+      "mailName": "Письмо с уроком 7"
+    },
+    {
+      "delayBlock": 1482262,
+      "delayName": "Урок 8",
+      "openBlock": 1482244,
+      "openName": "Открыт урок 8",
+      "mailBlock": 1482299,
+      "mailName": "Письмо с уроком 8"
+    },
+    {
+      "delayBlock": 1482263,
+      "delayName": "Урок 9",
+      "openBlock": 1482245,
+      "openName": "Открыт урок 9",
+      "mailBlock": 1482298,
+      "mailName": "Письмо с уроком 9"
+    },
+    {
+      "delayBlock": 1482264,
+      "delayName": "Урок 10",
+      "openBlock": 1482246,
+      "openName": "Открыт урок 10",
+      "mailBlock": 1482300,
+      "mailName": "Письмо с уроком 10"
+    },
+    {
+      "delayBlock": 1482265,
+      "delayName": "Урок 11",
+      "openBlock": 1482247,
+      "openName": "Открыт урок 11",
+      "mailBlock": 1482301,
+      "mailName": "Письмо с уроком 11"
+    },
+    {
+      "delayBlock": 1482266,
+      "delayName": "Урок 12",
+      "openBlock": 1482248,
+      "openName": "Открыт урок 12",
+      "mailBlock": 1482302,
+      "mailName": "Письмо с уроком 12"
+    },
+    {
+      "delayBlock": 1482267,
+      "delayName": "Урок 13",
+      "openBlock": 1482249,
+      "openName": "Открыт урок 13",
+      "mailBlock": 1482303,
+      "mailName": "Письмо с уроком 13"
+    },
+    {
+      "delayBlock": 1482268,
+      "delayName": "Урок 14",
+      "openBlock": 1482250,
+      "openName": "Открыт урок 14",
+      "mailBlock": 1482304,
+      "mailName": "Письмо с уроком 14"
+    },
+    {
+      "delayBlock": 1482269,
+      "delayName": "Урок 15",
+      "openBlock": 1482251,
+      "openName": "Открыт урок 15",
+      "mailBlock": 1482305,
+      "mailName": "Письмо с уроком 15"
+    },
+    {
+      "delayBlock": 1482270,
+      "delayName": "Урок 16",
+      "openBlock": 1482252,
+      "openName": "Открыт урок 16",
+      "mailBlock": 1482306,
+      "mailName": "Письмо с уроком 16"
+    },
+    {
+      "delayBlock": 1482271,
+      "delayName": "Урок 17",
+      "openBlock": 1482311,
+      "openName": "Открыт урок 17",
+      "mailBlock": 1482307,
+      "mailName": "Письмо с уроком 17"
+    },
+    {
+      "delayBlock": 1482272,
+      "delayName": "Урок 18",
+      "openBlock": 1482312,
+      "openName": "Открыт урок 18",
+      "mailBlock": 1482308,
+      "mailName": "Письмо с уроком 18"
+    },
+    {
+      "delayBlock": 1482273,
+      "delayName": "Урок 19",
+      "openBlock": 1482313,
+      "openName": "Открыт урок 19",
+      "mailBlock": 1482309,
+      "mailName": "Письмо с уроком 19"
+    },
+    {
+      "delayBlock": 1482274,
+      "delayName": "Урок 20",
+      "openBlock": 1482314,
+      "openName": "Открыт урок 20",
+      "mailBlock": 1482310,
+      "mailName": "Письмо с уроком 20"
+    },
+    {
+      "delayBlock": 1482275,
+      "delayName": "Урок 21",
+      "openBlock": 1482315,
+      "openName": "Открыт урок 21",
+      "mailBlock": 1482331,
+      "mailName": "Письмо с уроком 21"
+    },
+    {
+      "delayBlock": 1482276,
+      "delayName": "Урок 22",
+      "openBlock": 1482316,
+      "openName": "Открыт урок 22",
+      "mailBlock": 1482332,
+      "mailName": "Письмо с уроком 22"
+    },
+    {
+      "delayBlock": 1482277,
+      "delayName": "Урок 23",
+      "openBlock": 1482317,
+      "openName": "Открыт урок 23",
+      "mailBlock": 1482333,
+      "mailName": "Письмо с уроком 23"
+    },
+    {
+      "delayBlock": 1482278,
+      "delayName": "Урок 24",
+      "openBlock": 1482318,
+      "openName": "Открыт урок 24",
+      "mailBlock": 1482334,
+      "mailName": "Письмо с уроком 24"
+    },
+    {
+      "delayBlock": 1482279,
+      "delayName": "Урок 25",
+      "openBlock": 1482319,
+      "openName": "Открыт урок 25",
+      "mailBlock": 1482335,
+      "mailName": "Письмо с уроком 25"
+    },
+    {
+      "delayBlock": 1482280,
+      "delayName": "Урок 26",
+      "openBlock": 1482320,
+      "openName": "Открыт урок 26",
+      "mailBlock": 1482336,
+      "mailName": "Письмо с уроком 26"
+    },
+    {
+      "delayBlock": 1482281,
+      "delayName": "Урок 27",
+      "openBlock": 1482321,
+      "openName": "Открыт урок 27",
+      "mailBlock": 1482337,
+      "mailName": "Письмо с уроком 27"
+    },
+    {
+      "delayBlock": 1482282,
+      "delayName": "Урок 28",
+      "openBlock": 1482322,
+      "openName": "Открыт урок 28",
+      "mailBlock": 1482338,
+      "mailName": "Письмо с уроком 28"
+    },
+    {
+      "delayBlock": 1482283,
+      "delayName": "Урок 29",
+      "openBlock": 1482323,
+      "openName": "Открыт урок 29",
+      "mailBlock": 1482339,
+      "mailName": "Письмо с уроком 29"
+    },
+    {
+      "delayBlock": 1482284,
+      "delayName": "Урок 30",
+      "openBlock": 1482324,
+      "openName": "Открыт урок 30",
+      "mailBlock": 1482340,
+      "mailName": "Письмо с уроком 30"
+    },
+    {
+      "delayBlock": 1482285,
+      "delayName": "Урок 31",
+      "openBlock": 1482325,
+      "openName": "Открыт урок 31",
+      "mailBlock": 1482341,
+      "mailName": "Письмо с уроком 31"
+    },
+    {
+      "delayBlock": 1482286,
+      "delayName": "Урок 32",
+      "openBlock": 1482326,
+      "openName": "Открыт урок 32",
+      "mailBlock": 1482342,
+      "mailName": "Письмо с уроком 32"
+    },
+    {
+      "delayBlock": 1482287,
+      "delayName": "Урок 33",
+      "openBlock": 1482327,
+      "openName": "Открыт урок 33",
+      "mailBlock": 1482343,
+      "mailName": "Письмо с уроком 33"
+    },
+    {
+      "delayBlock": 1482288,
+      "delayName": "Урок 34",
+      "openBlock": 1482328,
+      "openName": "Открыт урок 34",
+      "mailBlock": 1482344,
+      "mailName": "Письмо с уроком 34"
+    },
+    {
+      "delayBlock": 1482289,
+      "delayName": "Урок 35",
+      "openBlock": 1482329,
+      "openName": "Открыт урок 35",
+      "mailBlock": 1482345,
+      "mailName": "Письмо с уроком 35"
+    },
+    {
+      "delayBlock": 1482290,
+      "delayName": "День 36",
+      "openBlock": 1482330,
+      "openName": "Открыт урок 36",
+      "mailBlock": 1482346,
+      "mailName": "Письмо с уроком 36"
+    },
+    {
+      "delayBlock": 1482347,
+      "delayName": "День 37",
+      "openBlock": 1482439,
+      "openName": "Открыт Эпилог",
+      "mailBlock": 1482442,
+      "mailName": "Письмо с эпилогом"
+    },
+    {
+      "delayBlock": 1989678,
+      "delayName": "Бонус",
+      "openBlock": 1989681,
+      "openName": "Открыт Бонус",
+      "mailBlock": 1989690,
+      "mailName": "Письмо с комплексом йоги"
+    }
+  ],
+  "openBlocks": [
+    1482237,
+    1482238,
+    1482239,
+    1482240,
+    1482241,
+    1482242,
+    1482243,
+    1482244,
+    1482245,
+    1482246,
+    1482247,
+    1482248,
+    1482249,
+    1482250,
+    1482251,
+    1482252,
+    1482311,
+    1482312,
+    1482313,
+    1482314,
+    1482315,
+    1482316,
+    1482317,
+    1482318,
+    1482319,
+    1482320,
+    1482321,
+    1482322,
+    1482323,
+    1482324,
+    1482325,
+    1482326,
+    1482327,
+    1482328,
+    1482329,
+    1482330,
+    1482439,
+    1989681
+  ],
+  "mailBlocks": [
+    1482257,
+    1482253,
+    1482255,
+    1482294,
+    1482295,
+    1482296,
+    1482297,
+    1482299,
+    1482298,
+    1482300,
+    1482301,
+    1482302,
+    1482303,
+    1482304,
+    1482305,
+    1482306,
+    1482307,
+    1482308,
+    1482309,
+    1482310,
+    1482331,
+    1482332,
+    1482333,
+    1482334,
+    1482335,
+    1482336,
+    1482337,
+    1482338,
+    1482339,
+    1482340,
+    1482341,
+    1482342,
+    1482343,
+    1482344,
+    1482345,
+    1482346,
+    1482442,
+    1989690
+  ],
+  "delayBlocks": [
+    1482349,
+    1482254,
+    1482256,
+    1482258,
+    1482259,
+    1482260,
+    1482261,
+    1482262,
+    1482263,
+    1482264,
+    1482265,
+    1482266,
+    1482267,
+    1482268,
+    1482269,
+    1482270,
+    1482271,
+    1482272,
+    1482273,
+    1482274,
+    1482275,
+    1482276,
+    1482277,
+    1482278,
+    1482279,
+    1482280,
+    1482281,
+    1482282,
+    1482283,
+    1482284,
+    1482285,
+    1482286,
+    1482287,
+    1482288,
+    1482289,
+    1482290,
+    1482347,
+    1989678
+  ]
+}

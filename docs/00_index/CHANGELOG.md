@@ -1,13 +1,23 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.143
-updated: 2026-11-28
+version: 3.144
+updated: 2026-11-30
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
+
+- 2026-11-30: `creative-power`: отступы `&nbsp;` над/под inline-фото в письмах, миграция `20261130174000`.
+
+- 2026-11-30: `creative-power`: 38 inline-фото писем с GetCourse (не шапка), миграция `20261130173000`. `courses/history.md`.
+
+- 2026-11-30: `creative-power`: Vimeo в уроках 31, 33, 34 (миграция `20261130171000`). `courses/spec.md`, `courses/history.md`.
+
+- 2026-11-30: Импорт курса `creative-power` («Источник творческой силы»): 38 уроков/писем, Supabase Storage для шапки/картинок и файлов уроков, пауза 3 дня перед бонусом 38. `courses/spec.md`, `courses/history.md`.
+
+- 2026-11-30: В `courses_migration_next_practicum_prompt.md` — чеклист inline-картинок учебных писем: этап Б → Supabase Storage `email-assets`, прямой HTTPS при отправке (как make-dream/planet-love). `marketing_email/history.md`.
 
 - 2026-11-28: Сергей подтвердил быструю загрузку картинок после перехода на прямой Supabase Storage и сообщил о проведённой рассылке. Ручная приёмка записана в `marketing_email/history.md`, вопрос картинок закрыт; прежняя недоступность REG.RU выделена отдельно в `open_questions.md`.
 

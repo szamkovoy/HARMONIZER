@@ -7,6 +7,22 @@ depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
 
+## 2026-11-30 — Импорт «Источник творческой силы»
+
+`creative-power` импортирован из утверждённого MD (`content/courses/creative-power.review.md`) миграциями `20261130143000` + `20261130160000`: 38 уроков, 38 писем, 35 Vimeo, три текстовых урока без видео. Интервалы 1 день; перед финальным бонусом — 3 дня. Ассеты: шапка и картинки писем в `email-assets`, MP3/DOCX/JPEG уроков в `story-media` (лимит upload 50 MB → MP3 в CDN — 192 kbps delivery). Тест `be8b5604-3876-460f-81d4-dd180b5206d3` только prepared.
+
+## 2026-11-30 — Отступы вокруг inline-фото писем creative-power
+
+Строки ` ` в MD над/под `![фото письма]` + в `course-import-sql` для `creative-power` те же `&nbsp;`-вставки, что у planet-love/make-dream; миграция `20261130174000`.
+
+## 2026-11-30 — Inline-картинки писем creative-power
+
+При импорте в Storage попала шапка (`fa625446…`, 600×254) вместо фото из тела письма GetCourse (scrape брал шаблон, не inline). Скрипт `creative-power-fix-letter-images.mjs` + карта `_creative-power-mailing-inline-images.json` (38 URL из редакторов рассылок); в Storage — `letter-lesson-NN-<hash>.*`; миграция `20261130173000` с `--replace-emails`.
+
+## 2026-11-30 — Vimeo уроков 31, 33, 34 (creative-power)
+
+В `creative-power.review.md` добавлены Vimeo с GetCourse; миграция `20261130171000` обновляет `blocks` уроков `creative-power-31/33/34` (`1249781938`, `1249783656`, `1249798138`). В курсе 38 видео.
+
 ## 2026-11-24 — Импорт «Планета любви»
 
 `planet-love` импортирован из авторского Markdown миграцией `20261124011000`: 19 уроков, 19 писем, 19 видео. Интервалы `[0,1,2,1,3,1,2,1,3,1,2,1,3,1,2,1,1,6,3]`, последняя выдача D35. Дополнительный урок о медитации стоит между уроками 16 и 17. Доступ 90 дней — как у остальных курсов йоги: в воронке и письмах срок не назван. Шапка PNG 600×382 на email CDN. В письмах отступ вокруг фотографии сохраняется как `<p>&nbsp;</p>`. Кнопки `#199c68`: «Перейти к уроку», в последнем письме «Перейти к практике...». Тест `45e5ea58-e940-4e86-a3bc-26c28046cdea` только prepared.
