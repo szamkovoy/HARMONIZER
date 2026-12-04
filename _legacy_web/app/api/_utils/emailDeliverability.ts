@@ -390,9 +390,10 @@ export async function buildDeliverabilityReport(
     unsubscribed: 0,
     suppressed: 0,
     complained: 0,
+    exhausted: 0,
   };
   const statusCounts = await Promise.all(
-    (["active", "unsubscribed", "suppressed", "complained"] as const).map(async (s) => {
+    (["active", "unsubscribed", "suppressed", "complained", "exhausted"] as const).map(async (s) => {
       const { count, error: e } = await db
         .from("email_contacts")
         .select("id", { count: "exact", head: true })

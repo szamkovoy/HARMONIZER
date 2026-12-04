@@ -21,6 +21,12 @@ import { htmlToPlaintext, sendMarketingEmail, sleep } from "./marketingMail";
 const C1_DAYS = 3;
 const C2_DAYS = 14;
 const PAID_TIERS = new Set(["oracle", "master", "practitioner"]);
+/** Silence status blocks general campaigns only. A chain still sends every step. */
+const CHAIN_MAIL_STATUSES = ["active", "exhausted"] as const;
+
+function receivesChainMail(status: string | null | undefined): boolean {
+  return status === "active" || status === "exhausted";
+}
 export const SEND_RETRY_DELAY_MS = 5 * 60_000;
 export const SEND_MAX_ATTEMPTS = 5;
 
@@ -256,7 +262,7 @@ async function enrollWelcomeRows(
       .from("email_contacts")
       .select("id, marketing_status")
       .eq("user_id", row.user_id)
-      .eq("marketing_status", "active")
+      .in("marketing_status", [...CHAIN_MAIL_STATUSES])
       .maybeSingle();
     if (!contact) continue;
     if (await hasActiveEnrollment(db, automation.id, contact.id)) continue;
@@ -374,7 +380,7 @@ export async function enrollSubscriptionExpired(db: SupabaseClient): Promise<num
       .from("email_contacts")
       .select("id, user_id, marketing_status")
       .eq("user_id", userId)
-      .eq("marketing_status", "active")
+      .in("marketing_status", [...CHAIN_MAIL_STATUSES])
       .maybeSingle();
     if (!contact) continue;
     if (await hasActiveEnrollment(db, automation.id, contact.id)) continue;
@@ -498,7 +504,7 @@ export async function enrollInactive(db: SupabaseClient): Promise<number> {
       .from("email_contacts")
       .select("id, user_id, marketing_status")
       .eq("user_id", user.id)
-      .eq("marketing_status", "active")
+      .in("marketing_status", [...CHAIN_MAIL_STATUSES])
       .maybeSingle();
     if (!contact) continue;
     if (await hasActiveEnrollment(db, automation.id, contact.id)) continue;
@@ -607,7 +613,7 @@ export async function enrollContactManual(
     .select("id, user_id, marketing_status")
     .eq("id", contactId)
     .maybeSingle();
-  if (!contact || contact.marketing_status !== "active") {
+  if (!contact || !receivesChainMail(contact.marketing_status)) {
     return { ok: false, error: "Нет активного email-контакта" };
   }
   if (contact.user_id) {
@@ -710,7 +716,7 @@ export async function processDueAutomationSteps(
       .eq("id", enrollment.contact_id)
       .maybeSingle();
 
-    if (!contact || contact.marketing_status !== "active") {
+    if (!contact || !receivesChainMail(contact.marketing_status)) {
       await db
         .from("email_automation_enrollments")
         .update({ status: "cancelled", updated_at: nowIso })

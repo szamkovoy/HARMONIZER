@@ -142,6 +142,7 @@ const MARKETING_STATUS_RU: Record<string, string> = {
   unsubscribed: "Отписался",
   suppressed: "Не доставляется",
   complained: "Пометил как спам",
+  exhausted: "Больше не пишем",
 };
 
 function formatLocation(user: AdminUserCard): string {

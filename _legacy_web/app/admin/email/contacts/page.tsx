@@ -13,6 +13,7 @@ const STATUS_LABELS: Record<string, string> = {
   unsubscribed: "Отписался",
   suppressed: "Не доставляется",
   complained: "Пометил как спам",
+  exhausted: "Больше не пишем",
 };
 
 type ContactRow = {

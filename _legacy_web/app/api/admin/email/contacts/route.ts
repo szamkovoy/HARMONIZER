@@ -2,7 +2,13 @@ import { createServiceSupabase, errorResponse, json, requireAdmin } from "../../
 
 export const runtime = "nodejs";
 
-const STATUSES = new Set(["active", "unsubscribed", "suppressed", "complained"]);
+const STATUSES = new Set([
+  "active",
+  "unsubscribed",
+  "suppressed",
+  "complained",
+  "exhausted",
+]);
 
 /**
  * Contacts by marketing_status for deliverability drill-down.
@@ -15,7 +21,7 @@ export async function GET(req: Request) {
     const status = (url.searchParams.get("status") ?? "").trim();
     if (!STATUSES.has(status)) {
       return json(
-        { error: "Укажите status=active|unsubscribed|suppressed|complained" },
+        { error: "Укажите status=active|unsubscribed|suppressed|complained|exhausted" },
         { status: 400 },
       );
     }

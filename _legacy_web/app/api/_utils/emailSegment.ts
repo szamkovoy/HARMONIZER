@@ -69,7 +69,13 @@ export type EmailContactRow = {
   unsubscribe_token: string | null;
 };
 
-const STATUS_VALUES = new Set(["active", "unsubscribed", "suppressed", "complained"]);
+const STATUS_VALUES = new Set([
+  "active",
+  "unsubscribed",
+  "suppressed",
+  "complained",
+  "exhausted",
+]);
 
 /** Accept number or numeric string from admin UI / JSON. */
 function asPositiveInt(value: unknown): number | null {
@@ -357,6 +363,11 @@ async function resolveEmailSegmentLegacy(
       .from("email_contacts")
       .select("id, email, locale, country_code, user_id, source, marketing_status, unsubscribe_token")
       .in("marketing_status", statuses);
+
+    // Resting contacts rejoin only a whole-base campaign that armed them.
+    contactQuery = query.all_contacts
+      ? contactQuery.or("mailing_phase.eq.active,mail_include.eq.true")
+      : contactQuery.eq("mailing_phase", "active");
 
     // «Все установившие» / тарифы / демо — только контакты с аккаунтом приложения.
     if (needsAppUser) {

@@ -88,6 +88,7 @@ const CONTACT_LABELS: Record<string, string> = {
   unsubscribed: "Отписался",
   suppressed: "Не доставляется",
   complained: "Пометил как спам",
+  exhausted: "Больше не пишем",
 };
 
 const EVENT_LABELS: Record<string, string> = {
@@ -385,7 +386,7 @@ export default function AdminEmailDeliverabilityPage() {
                 Кому вообще можно слать маркетинговые письма.
               </p>
               <dl className="space-y-1.5 text-sm">
-                {(["active", "unsubscribed", "suppressed", "complained"] as const).map(
+                {(["active", "unsubscribed", "suppressed", "complained", "exhausted"] as const).map(
                   (k) => {
                     const n = report.contact_status[k] ?? 0;
                     return (

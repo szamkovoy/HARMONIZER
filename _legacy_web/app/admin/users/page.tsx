@@ -73,6 +73,7 @@ const MARKETING_OPTIONS: { value: string; label: string }[] = [
   { value: "unsubscribed", label: "Отписался" },
   { value: "suppressed", label: "Не доставляется" },
   { value: "complained", label: "Пометил как спам" },
+  { value: "exhausted", label: "Больше не пишем" },
 ];
 
 const ACCESS_FILTER_VALUES: AccessFilterSeg[] = [
