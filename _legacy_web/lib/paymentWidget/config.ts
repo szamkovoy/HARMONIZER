@@ -66,6 +66,7 @@ export type WidgetStyle = {
 };
 
 export type WidgetConfig = {
+  consultation: boolean;
   defaultLocale: WidgetLocale;
   paymentMode: WidgetPaymentMode;
   successUrl: string | null;
@@ -182,6 +183,7 @@ export function normalizeWidgetConfig(raw: unknown): WidgetConfig {
   const d = DEFAULT_WIDGET_STYLE;
   const mode = r.paymentMode;
   return {
+    consultation: r.consultation === true,
     defaultLocale: isWidgetLocale(r.defaultLocale) ? r.defaultLocale : "ru",
     paymentMode: mode === "ru" || mode === "int" ? mode : "choice",
     successUrl: normalizeHttpUrl(r.successUrl),
@@ -223,7 +225,10 @@ function authoredKeys(entry: Partial<WidgetEditableTexts> | undefined): (keyof W
 export function resolveWidgetLocale(config: WidgetConfig, requested: WidgetLocale | null): WidgetLocale {
   const main = config.defaultLocale;
   if (!requested || requested === main) return main;
-  const required = authoredKeys(config.texts[main]);
+  const required = authoredKeys(config.texts[main]).filter((key) =>
+    key !== "reminderSubject" && key !== "reminderBody" &&
+    (config.consultation || !key.startsWith("question")),
+  );
   const entry = config.texts[requested];
   const ok = required.every((k) => (entry?.[k] ?? "").trim().length > 0);
   return ok ? requested : main;

@@ -7,6 +7,11 @@ depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
 
+## 2026-12-04 — Консультации
+
+Короткие запросы виджета используют запасной маршрут через hz-proxy. Закрытое аудио загружается в Storage, удаление файлов отделено от сохранения платёжной истории.
+
+
 ## 2026-11-21 — Урок курса в браузере
 
 Лёгкая статика lesson.html размещена в прежней cabinet и сверена по SHA-256. Сервер опубликован в production Vercel: `dpl_DQHDZz9aNhh5sbo8VcJa3xdKryAN`, READY, alias harmonizer-ten.vercel.app; рабочий API через harmonizer.zamkovoi.yoga проверен. Новых env/миграций и изменений DNS/SSL нет. Проверены 58 тестов, TypeScript web/native и UI шириной 375/1280 с Vimeo; native-билд и проверочные отправки не запускались.

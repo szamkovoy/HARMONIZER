@@ -55,3 +55,5 @@ code_refs:
 - **Вебхуки ЮKassa** — секрета нет: ЮKassa не подписывает тело и не шлёт своих заголовков. Перед любым изменением контракта платёж перечитывается `GET /v3/payments/{id}`. URL уведомлений в кабинете ЮKassa должен совпадать с production Vercel origin.
 
 - **`courses`** — `cabinet/lesson.html` использует read-only `/api/courses/browser` без кабинетной сессии; сервер проверяет конкретное прохождение/урок и возвращает общую с Profile notice при окончании доступа. Самостоятельных правил сроков и копии текстов на странице нет.
+
+Раздел админки использует `consultations.id` и `payment_contracts.consultation_id`. Письма владельцу и клиенту передаются транспорту `marketing_email` через очередь `widget_mail_jobs`.

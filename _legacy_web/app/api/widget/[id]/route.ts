@@ -36,7 +36,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     const requested = asWidgetLocale(url.searchParams.get("lang"));
     const locale = resolveWidgetLocale(widget.config, requested);
-    const texts = resolveWidgetTexts(widget.config, locale);
+    const { reminderSubject: _subject, reminderBody: _body, ...texts } = resolveWidgetTexts(widget.config, locale);
 
     const geo = await resolveIpCountry(req.headers);
     const country = geo.country || null;
@@ -50,6 +50,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       locale,
       available: methods.length > 0,
       texts,
+      consultation: widget.config.consultation,
       paymentMode: widget.config.paymentMode,
       requireName: widget.config.requireName,
       elements: widget.config.elements,

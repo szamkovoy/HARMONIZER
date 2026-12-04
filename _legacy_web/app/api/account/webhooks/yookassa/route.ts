@@ -278,7 +278,7 @@ export async function POST(req: Request): Promise<Response> {
         contract,
         amount: parseAmount(payment),
         currency: payment.amount?.currency ?? "RUB",
-        paidAt: payment.created_at ?? new Date().toISOString(),
+        paidAt: payment.captured_at ?? new Date().toISOString(),
         provider: "yookassa",
         logTag: "yookassa-webhook",
       });

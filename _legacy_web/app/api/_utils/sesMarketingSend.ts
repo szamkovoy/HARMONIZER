@@ -11,11 +11,12 @@ export type SesMarketingSendInput = {
   html: string;
   text: string;
   unsubscribeUrl?: string;
+  singleAttempt?: boolean;
 };
 
 export type SesMarketingSendResult =
   | { ok: true; messageId: string }
-  | { ok: false; detail: string };
+  | { ok: false; detail: string; uncertain?: boolean };
 
 function formatFromEmailAddress(fromName: string, fromEmail: string): string {
   const name = fromName.trim();
@@ -42,6 +43,7 @@ export async function sendMarketingEmailViaSes(
 
   const client = new SESv2Client({
     region,
+    ...(input.singleAttempt ? { maxAttempts: 1 } : {}),
     credentials: { accessKeyId, secretAccessKey },
   });
 
@@ -75,7 +77,7 @@ export async function sendMarketingEmailViaSes(
     );
     const messageId = out.MessageId?.trim() ?? "";
     if (!messageId) {
-      return { ok: false, detail: "SES response missing MessageId" };
+      return { ok: false, detail: "SES response missing MessageId", uncertain: true };
     }
     return { ok: true, messageId };
   } catch (error: unknown) {
@@ -93,6 +95,7 @@ export async function sendMarketingEmailViaSes(
     ]
       .filter((x) => x != null && String(x).length > 0)
       .join(" | ");
-    return { ok: false, detail: detail || String(error) };
+    const status = e.$metadata?.httpStatusCode;
+    return { ok: false, detail: detail || String(error), uncertain: !status || status >= 500 };
   }
 }

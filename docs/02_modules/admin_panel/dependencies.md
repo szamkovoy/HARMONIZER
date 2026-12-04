@@ -48,3 +48,5 @@ code_refs:
 - **Payload-контракт метрик:** `latency_ms` в `dialog_turn`; в `llm_prompt_size` предпочтительно `total_tokens` (иначе сумма ключей `*_tokens` кроме `total_tokens`). Переименование полей молча обнулит LLM-метрики пульса.
 
 courses: интенсив добавляет action=finish с confirmFinish, protected operator RPC и course_timing_label; редактирование писем остаётся общим.
+
+Карточка консультации читает связь вопроса с контрактом `account_web` и выдаёт временные ссылки из закрытого бакета `consultation-audio`. Публикация ответа создаёт событие для письма.

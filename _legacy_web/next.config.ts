@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: legacyWebRoot,
   serverExternalPackages: ["ffmpeg-static", "ffprobe-static", "sharp"],
   outputFileTracingIncludes: {
+    "/api/admin/consultations/*/answer": [
+      "./node_modules/ffmpeg-static/ffmpeg", "./node_modules/ffmpeg-static/index.js",
+    ],
     "/api/admin/stories/process": storyProcessBinaryIncludes,
     "/app/api/admin/stories/process": storyProcessBinaryIncludes,
   },

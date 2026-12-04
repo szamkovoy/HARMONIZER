@@ -46,10 +46,13 @@ type WidgetItem = {
   config: WidgetConfig;
 };
 
+import type { CreateConsultationRecorder } from "../../../../../lib/paymentWidget/recorder";
+
 declare global {
   interface Window {
     HarmonizerWidget?: {
-      render: (host: HTMLElement, data: unknown, opts?: { preview?: boolean; thanks?: boolean }) => void;
+      createRecorder: CreateConsultationRecorder;
+      render: (host: HTMLElement, data: unknown, opts?: { preview?: boolean; thanks?: boolean }) => (() => void) | void;
     };
   }
 }
@@ -77,6 +80,11 @@ const ELEMENT_FIELDS: Record<WidgetElementType, (keyof WidgetEditableTexts)[]> =
 };
 
 const FIELD_LABELS: Record<keyof WidgetEditableTexts, string> = {
+  questionNotice: "Срок и способ ответа",
+  questionPrompt: "Вопрос на первом шаге",
+  questionContinue: "Кнопка перехода к оплате",
+  reminderSubject: "Тема письма-напоминания",
+  reminderBody: "Текст напоминания (ссылка добавляется автоматически)",
   title: "Заголовок",
   text: "Текст",
   footer: "Текст под кнопкой",
@@ -90,7 +98,7 @@ const FIELD_LABELS: Record<keyof WidgetEditableTexts, string> = {
   thanksBody: "Текст",
 };
 
-const MULTILINE = new Set<keyof WidgetEditableTexts>(["text", "footer", "thanksBody"]);
+const MULTILINE = new Set<keyof WidgetEditableTexts>(["text", "footer", "thanksBody", "questionPrompt", "reminderBody"]);
 
 const LOCALE_NAMES: Record<WidgetLocale, string> = {
   ru: "русский",
@@ -125,7 +133,7 @@ export default function AdminPaymentWidgetEditorPage() {
   const [active, setActive] = useState(true);
   const [config, setConfig] = useState<WidgetConfig>(() => normalizeWidgetConfig({}));
   const [locale, setLocale] = useState<WidgetLocale>("ru");
-  const [selected, setSelected] = useState<WidgetElementType | "thanks" | "style" | null>("title");
+  const [selected, setSelected] = useState<WidgetElementType | "thanks" | "style" | "question" | null>("title");
   const [previewMethod, setPreviewMethod] = useState<WidgetMethod>("ru");
   const [previewThanks, setPreviewThanks] = useState(false);
   const [embedLang, setEmbedLang] = useState("ru");
@@ -243,6 +251,7 @@ export default function AdminPaymentWidgetEditorPage() {
       locale,
       available: true,
       texts: resolveWidgetTexts(config, locale),
+      consultation: config.consultation,
       paymentMode: config.paymentMode,
       requireName: config.requireName,
       elements: config.elements,
@@ -272,7 +281,7 @@ export default function AdminPaymentWidgetEditorPage() {
 
   const textField = (key: keyof WidgetEditableTexts) => {
     const value = config.texts[locale]?.[key] ?? "";
-    const placeholder = getWidgetEditableDefaults(locale)[key] || "не показывается, пока пусто";
+    const placeholder = getWidgetEditableDefaults(locale)[key] || (key.startsWith("reminder") ? "Стандартный текст письма" : "не показывается, пока пусто");
     return (
       <label key={key} className="block text-xs text-zinc-500">
         {FIELD_LABELS[key]} ({locale.toUpperCase()})
@@ -313,6 +322,21 @@ export default function AdminPaymentWidgetEditorPage() {
               <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
             </label>
             <label className="block text-xs text-zinc-500">
+              Тип виджета
+              <select value={config.consultation ? "consultation" : "payment"} className={inputCls}
+                onChange={(e) => {
+                  const consultation = e.target.value === "consultation";
+                  setConfig({ ...config, consultation });
+                  if (consultation && (!product || product.product_kind !== "one_time")) {
+                    setCatalogId(catalog.find((c) => c.tier === "diagnostics" && c.active)?.id ?? null);
+                  }
+                  setSelected(consultation ? "question" : "title");
+                }}>
+                <option value="payment">Оплата</option>
+                <option value="consultation">Вопрос перед оплатой</option>
+              </select>
+            </label>
+            <label className="block text-xs text-zinc-500">
               Продукт из каталога
               <select
                 value={catalogId ?? ""}
@@ -321,7 +345,7 @@ export default function AdminPaymentWidgetEditorPage() {
               >
                 <option value="">— не выбран —</option>
                 {catalog.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <option key={c.id} value={c.id} disabled={config.consultation && c.product_kind !== "one_time"}>
                     {c.title} · {c.amount} {c.currency}
                     {!c.active ? " (выключен)" : ""}
                   </option>
@@ -351,6 +375,10 @@ export default function AdminPaymentWidgetEditorPage() {
             <h2 className="mb-2 text-sm font-semibold text-zinc-900">Элементы формы</h2>
             <p className="mb-3 text-xs text-zinc-500">Нажмите на элемент, чтобы изменить его. Стрелки меняют порядок.</p>
             <div className="flex flex-col gap-1">
+              {config.consultation && (
+                <button type="button" className="rounded-lg border px-2 py-1.5 text-left text-sm"
+                  onClick={() => setSelected("question")}>Первый шаг и напоминание</button>
+              )}
               {config.elements.map((el, index) => {
                 const locked = el.type === "email" || el.type === "button";
                 const on = selected === el.type;
@@ -416,7 +444,7 @@ export default function AdminPaymentWidgetEditorPage() {
           {selected && selected !== "style" ? (
             <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
               <h2 className="text-sm font-semibold text-zinc-900">
-                {selected === "thanks" ? "Благодарность после оплаты" : ELEMENT_LABELS[selected]}
+                {selected === "thanks" ? "Благодарность после оплаты" : selected === "question" ? "Вопрос и напоминание" : ELEMENT_LABELS[selected]}
               </h2>
               <LocaleTabs
                 value={locale}
@@ -458,7 +486,7 @@ export default function AdminPaymentWidgetEditorPage() {
                   Имя обязательно
                 </label>
               ) : null}
-              {(selected === "thanks" ? (["thanksTitle", "thanksBody"] as const) : ELEMENT_FIELDS[selected]).map(
+              {(selected === "thanks" ? (["thanksTitle", "thanksBody"] as const) : selected === "question" ? (["questionPrompt", "questionNotice", "questionContinue", "reminderSubject", "reminderBody"] as const) : ELEMENT_FIELDS[selected]).map(
                 (key) => textField(key),
               )}
             </section>
@@ -581,7 +609,7 @@ function WidgetPreview(props: { data: unknown; thanks: boolean }) {
 
   useEffect(() => {
     if (!ready || !hostRef.current || !window.HarmonizerWidget) return;
-    window.HarmonizerWidget.render(hostRef.current, props.data, { preview: true, thanks: props.thanks });
+    return window.HarmonizerWidget.render(hostRef.current, props.data, { preview: true, thanks: props.thanks });
   }, [ready, props.data, props.thanks]);
 
   return (

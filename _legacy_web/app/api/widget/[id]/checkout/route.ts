@@ -1,5 +1,7 @@
 import { randomUUID } from "crypto";
 
+import { tokenHash, uuidPattern, verifyResumeToken } from "../../../_utils/consultationTokens";
+import { consultationLanding } from "../../consultationLanding";
 import { resolveIpCountry } from "../../../_utils/ipCountry";
 import { normalizeMarketingRecipient } from "../../../_utils/marketingMail";
 import { createServiceSupabase, errorResponse } from "../../../_utils/supabase";
@@ -26,6 +28,7 @@ import {
 import { returnPageUrl, widgetReturnUrl } from "../../widgetReturn";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export function OPTIONS() {
   return widgetPreflight();
@@ -39,6 +42,9 @@ type CheckoutBody = {
   via?: string;
   lang?: string;
   pageUrl?: string;
+  consultationId?: string;
+  consultationToken?: string;
+  checkoutAttemptId?: string;
   /** Honeypot: real visitors never fill it. */
   website?: string;
 };
@@ -69,6 +75,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     mark("widget");
     if (!widget?.catalog) return widgetJson({ error: "unavailable" }, { status: 404 });
     const catalog = widget.catalog;
+
+    const consultationId = body.consultationId;
+    if (widget.config.consultation) {
+      if (catalog.product_kind !== "one_time" || typeof consultationId !== "string"
+        || typeof body.consultationToken !== "string" || !verifyResumeToken(consultationId, body.consultationToken)
+        || (body.checkoutAttemptId != null && !uuidPattern.test(body.checkoutAttemptId))) {
+        return widgetJson({ error: "unavailable" }, { status: 409 });
+      }
+    } else if (consultationId != null || body.consultationToken != null) {
+      return widgetJson({ error: "unavailable" }, { status: 409 });
+    }
 
     const recipient = normalizeMarketingRecipient(body.email ?? "");
     if (!recipient.ok) return widgetJson({ error: "invalid_email" }, { status: 400 });
@@ -119,7 +136,31 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       }
     }
 
-    const pageUrl = typeof body.pageUrl === "string" ? body.pageUrl.slice(0, 2000) : null;
+    const pageUrl = consultationId ? consultationLanding(body.pageUrl) : returnPageUrl(body.pageUrl ?? null);
+    let attemptId: string | null = null;
+    if (consultationId) {
+      if (!pageUrl) return widgetJson({ error: "unavailable" }, { status: 409 });
+      const { data: attempt, error } = await db.rpc("submit_consultation_checkout", {
+        p_id: consultationId, p_widget: widget.id, p_hash: tokenHash(body.consultationToken!),
+        p_email: email, p_name: name || null, p_locale: locale, p_landing: pageUrl,
+        p_attempt: body.checkoutAttemptId ?? null, p_method: method === "ru" ? "ru/card"
+          : `int/${offer.int!.currency}/${body.via === "paypal" || body.via === "applepay" ? body.via : "card"}`,
+      });
+      if (error) throw error;
+      if (!attempt) return widgetJson({ error: "unavailable" }, { status: 409 });
+      if (attempt.state === "ready") return widgetJson({ paymentUrl: attempt.url });
+      if (attempt.state === "busy") return widgetJson({ error: "checkout_in_progress" }, { status: 409 });
+      attemptId = attempt.id;
+    }
+
+    async function paymentResponse(contractId: string, paymentUrl: string) {
+      if (attemptId) {
+        const { error } = await db.from("consultation_checkouts")
+          .update({ contract_id: contractId, payment_url: paymentUrl }).eq("id", attemptId);
+        if (error) throw error;
+      }
+      return widgetJson({ paymentUrl });
+    }
     const successUrl = widget.config.successUrl;
     const periodicity = isSubscription ? "MONTHLY" : "ONE_TIME";
     const baseRow = {
@@ -131,6 +172,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       // Страница с виджетом: на неё ведёт кнопка письма об отказе оплаты.
       page_url: returnPageUrl(pageUrl),
       widget_id: widget.id,
+      consultation_id: consultationId ?? null,
       catalog_id: catalog.id,
       tier: catalog.tier,
       periodicity,
@@ -150,8 +192,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         amount: catalog.amount,
       });
       if (insertErr) throw insertErr;
+      let confirmationUrl: string;
       try {
-        const { payment, confirmationUrl } = await createYookassaPayment({
+        const { payment, confirmationUrl: createdUrl } = await createYookassaPayment({
           contractId,
           userId: existingUserId,
           amount: catalog.amount,
@@ -163,13 +206,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           // Один return_url на успех и отказ: статус проверяет /pay/widget-return.
           returnUrl: widgetReturnUrl({ contractId, widgetId: widget.id, pageUrl }),
         });
-        await db
+        confirmationUrl = createdUrl;
+        const { error: saveError } = await db
           .from("payment_contracts")
           .update({ provider_payment_id: payment.id, updated_at: new Date().toISOString() })
           .eq("contract_id", contractId);
         mark("yookassa");
         done("yookassa");
-        return widgetJson({ paymentUrl: confirmationUrl });
+        if (saveError) throw saveError;
       } catch (err) {
         await db
           .from("payment_contracts")
@@ -178,6 +222,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           .eq("status", "pending");
         throw err;
       }
+      return await paymentResponse(contractId, confirmationUrl);
     }
 
     const intOffer = offer.int!;
@@ -211,7 +256,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (insertErr) throw insertErr;
     mark("lava");
     done("lavatop");
-    return widgetJson({ paymentUrl: invoice.paymentUrl });
+    return await paymentResponse(invoice.id, invoice.paymentUrl);
   } catch (error) {
     if (error instanceof LavaInvoiceError && error.code === "lava_buyer_email_rejected") {
       return widgetJson({ error: "email_rejected" }, { status: 400 });

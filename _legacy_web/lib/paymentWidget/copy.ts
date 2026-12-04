@@ -5,6 +5,11 @@ export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
 
 /** Texts the author can edit per widget and per locale. */
 export type WidgetEditableTexts = {
+  questionNotice: string;
+  questionPrompt: string;
+  questionContinue: string;
+  reminderSubject: string;
+  reminderBody: string;
   title: string;
   text: string;
   footer: string;
@@ -45,10 +50,20 @@ export const WIDGET_EDITABLE_KEYS: readonly (keyof WidgetEditableTexts)[] = [
   "perMonth",
   "thanksTitle",
   "thanksBody",
+  "questionNotice",
+  "questionPrompt",
+  "questionContinue",
+  "reminderSubject",
+  "reminderBody",
 ];
 
 const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
   ru: {
+    questionPrompt: "Какой вопрос вы хотите обсудить?",
+    questionNotice: "Ответ придёт на вашу почту в течение 24 часов после оплаты.",
+    questionContinue: "Отправить",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -62,6 +77,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "Письмо с подробностями придёт на вашу почту в течение нескольких минут.",
   },
   en: {
+    questionPrompt: "What would you like to discuss?",
+    questionNotice: "You’ll receive a reply by email within 24 hours of payment.",
+    questionContinue: "Submit",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -75,6 +95,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "An email with the details will arrive in your inbox within a few minutes.",
   },
   de: {
+    questionPrompt: "Was möchten Sie besprechen?",
+    questionNotice: "Sie erhalten innerhalb von 24 Stunden nach der Zahlung eine Antwort per E-Mail.",
+    questionContinue: "Absenden",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -88,6 +113,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "Eine E-Mail mit allen Details kommt in wenigen Minuten bei Ihnen an.",
   },
   fr: {
+    questionPrompt: "Que souhaitez-vous aborder ?",
+    questionNotice: "Vous recevrez une réponse par e-mail dans les 24 heures suivant le paiement.",
+    questionContinue: "Envoyer",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -101,6 +131,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "Un e-mail avec tous les détails arrivera dans votre boîte dans quelques minutes.",
   },
   it: {
+    questionPrompt: "Di cosa vorresti parlare?",
+    questionNotice: "Riceverai una risposta via email entro 24 ore dal pagamento.",
+    questionContinue: "Invia",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -114,6 +149,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "Entro pochi minuti riceverai un'email con tutti i dettagli.",
   },
   es: {
+    questionPrompt: "¿Qué te gustaría consultar?",
+    questionNotice: "Recibirás una respuesta por correo en las 24 horas siguientes al pago.",
+    questionContinue: "Enviar",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -127,6 +167,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "En unos minutos recibirás un correo con todos los detalles.",
   },
   pt: {
+    questionPrompt: "O que gostaria de abordar?",
+    questionNotice: "Receberá uma resposta por e-mail nas 24 horas seguintes ao pagamento.",
+    questionContinue: "Enviar",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",
@@ -140,6 +185,11 @@ const EDITABLE_DEFAULTS: Record<WidgetLocale, WidgetEditableTexts> = {
     thanksBody: "Dentro de alguns minutos receberá um e-mail com todos os detalhes.",
   },
   nl: {
+    questionPrompt: "Wat zou u willen bespreken?",
+    questionNotice: "U ontvangt binnen 24 uur na betaling een antwoord per e-mail.",
+    questionContinue: "Versturen",
+    reminderSubject: "",
+    reminderBody: "",
     title: "",
     text: "",
     footer: "",

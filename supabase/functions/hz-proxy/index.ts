@@ -8,7 +8,7 @@
  * this Supabase Edge Function as an independent second path, and direct
  * Vercel (`harmonizer-ten.vercel.app`) as a third.
  *
- * Contract: forwards any `/api/widget/*` request to Vercel verbatim
+ * Contract: forwards `/api/widget/*` and the three consultation intake endpoints
  * (method, body, most headers) and streams the response back. Everything
  * else is 404 — this is a narrow widget pipe, not an open proxy.
  *
@@ -17,6 +17,7 @@
 
 const UPSTREAM = "https://harmonizer-ten.vercel.app";
 const ALLOWED_PREFIX = "/api/widget/";
+const CONSULTATION_INTAKE = new Set(["/api/consultations/draft", "/api/consultations/confirm", "/api/consultations/resume"]);
 
 // ms per upstream attempt; widget.js also has its own fetch timeout.
 const UPSTREAM_TIMEOUT_MS = 15_000;
@@ -41,7 +42,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const apiAt = url.pathname.indexOf("/api/");
   const subPath = apiAt >= 0 ? url.pathname.slice(apiAt) : "/";
 
-  if (!subPath.startsWith(ALLOWED_PREFIX)) {
+  const intake = CONSULTATION_INTAKE.has(subPath) && ["POST", "OPTIONS"].includes(request.method);
+  if (!subPath.startsWith(ALLOWED_PREFIX) && !intake) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 

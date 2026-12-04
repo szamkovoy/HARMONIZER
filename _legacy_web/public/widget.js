@@ -202,9 +202,13 @@
       ".method input{accent-color:" + style.accentColor + ";margin:0;width:18px;height:18px;flex:none;}",
       ".price{font-size:1.5em;font-weight:700;}",
       ".price small{font-size:0.6em;font-weight:400;opacity:.75;margin-left:6px;}",
-      "input.field{display:block;width:100%;padding:12px 14px;font:inherit;color:#1f2937;background:#fff;",
+      ".question{border:0;padding:0;margin:0;min-width:0}.question>*{margin-bottom:12px}.question legend{padding:0 0 12px}",
+      ".question [hidden]{display:none}.question textarea{resize:vertical;min-height:6em}",
+      ".question-input{display:grid;grid-template-columns:minmax(0,1fr) minmax(5em,30%);gap:.8em;align-items:start}",
+      ".mic-host{--hz-accent:" + style.accentColor + ";--hz-on-accent:" + style.buttonTextColor + "}.mic-host[inert]{opacity:.5}",
+      ".field{display:block;width:100%;padding:12px 14px;font:inherit;color:#1f2937;background:#fff;",
       "border:1px solid rgba(127,127,127,.45);border-radius:" + style.controlRadius + "px;outline:none;}",
-      "input.field:focus{border-color:" + style.accentColor + ";box-shadow:0 0 0 1px " + style.accentColor + ";}",
+      ".field:focus{border-color:" + style.accentColor + ";box-shadow:0 0 0 1px " + style.accentColor + ";}",
       "input.field.bad{border-color:#dc2626;}",
       "button.pay{display:block;width:100%;padding:14px 16px;font:inherit;font-weight:600;cursor:pointer;",
       "background:" + style.accentColor + ";color:" + style.buttonTextColor + ";border:none;border-radius:" + style.controlRadius + "px;}",
@@ -251,6 +255,36 @@
    */
   function render(host, data, opts) {
     opts = opts || {};
+    if (host.__hzDispose) host.__hzDispose();
+    var alive = true;
+    var disposeStep;
+    var bases = opts.apiBases && opts.apiBases.length ? opts.apiBases : (opts.apiBase ? [opts.apiBase] : []);
+    function isCurrent() { return alive && host.isConnected !== false; }
+    function dispose() {
+      alive = false;
+      if (stallTimer) clearTimeout(stallTimer);
+      if (disposeStep) { disposeStep(); disposeStep = null; }
+      if (window.removeEventListener) {
+        window.removeEventListener("pagehide", hide);
+        window.removeEventListener("pageshow", restore);
+      }
+    }
+    host.__hzDispose = dispose;
+    function hide(ev) {
+      if (!data.consultation || opts.preview) return;
+      alive = false;
+      if (disposeStep) { disposeStep(); disposeStep = null; }
+      root.replaceChildren();
+      if (!ev.persisted) dispose();
+    }
+    function restore(ev) {
+      if (!ev.persisted) return;
+      if (data.consultation) {
+        render(host, data, Object.assign({}, opts, {
+          resume: opts.credentials || opts.resume, credentials: null, contact: null,
+        }));
+      } else setBusy(false);
+    }
     var root = host.shadowRoot || host.attachShadow({ mode: "open" });
     while (root.firstChild) root.removeChild(root.firstChild);
     var t = data.texts || {};
@@ -269,6 +303,17 @@
     if (!data.available && !opts.preview) {
       card.appendChild(el("div", { className: "text", text: t.errUnavailable }));
       return;
+    }
+
+    if (!opts.preview && window.addEventListener) {
+      window.addEventListener("pagehide", hide);
+      window.addEventListener("pageshow", restore);
+    }
+    if (data.consultation && !opts.credentials) {
+      disposeStep = consultationStep(card, data, opts, bases, isCurrent, function (credentials, contact) {
+        render(host, data, Object.assign({}, opts, { credentials: credentials, contact: contact }));
+      });
+      return dispose;
     }
 
     var uid = "hz" + ++counter;
@@ -402,11 +447,16 @@
     });
     var honeypot = el("input", { className: "hp", type: "text", name: "website", tabindex: "-1", autocomplete: "off", "aria-hidden": "true" });
     card.appendChild(honeypot);
+    if (opts.contact) {
+      if (nameInput) nameInput.value = opts.contact.name || "";
+      emailInput.value = opts.contact.email || "";
+    }
     updatePrice();
 
+    var submission = 0;
     function submit(ev) {
       if (ev) ev.preventDefault();
-      if (opts.preview) return;
+      if (opts.preview || !isCurrent() || button.disabled) return;
       showError("");
       var name = nameInput ? nameInput.value.trim() : "";
       var email = emailInput.value.trim();
@@ -427,9 +477,13 @@
         return;
       }
       setBusy(true);
+      var sequence = ++submission;
+      function currentSubmission() { return isCurrent() && submission === sequence; }
+      var method = state.method;
+      var via = state.via;
       // The Russian payment form does not open through most VPNs: the browser keeps
       // waiting and this page stays. Give the buyer the button back with a hint.
-      if (state.method === "ru") {
+      if (method === "ru") {
         stallTimer = setTimeout(function () {
           stallTimer = null;
           setBusy(false);
@@ -438,10 +492,10 @@
       }
       // Invoice creation goes to the base that served the config first; a network
       // error or a 5xx there silently moves to the next independent base.
-      var bases = (opts.apiBases && opts.apiBases.length)
-        ? opts.apiBases
-        : (opts.apiBase ? [opts.apiBase] : []);
+
+      var checkoutAttemptId = opts.credentials && window.crypto.randomUUID();
       function sendCheckout(pos) {
+        if (!currentSubmission()) return;
         var base = bases[pos];
         if (!base) {
           showError(t.errGeneric);
@@ -454,14 +508,18 @@
           body: JSON.stringify({
             name: name,
             email: email,
-            method: state.method,
-            via: state.via || undefined,
+            method: method,
+            via: via || undefined,
             lang: data.locale,
-            pageUrl: window.location.href,
+            pageUrl: checkoutPageUrl(data.consultation),
+            checkoutAttemptId: checkoutAttemptId,
+            consultationId: opts.credentials && opts.credentials.id,
+            consultationToken: opts.credentials && opts.credentials.token,
             website: honeypot.value,
           }),
         }, CHECKOUT_TIMEOUT_MS)
           .then(function (res) {
+            if (!currentSubmission()) return;
             if (res.status >= 500 && pos + 1 < bases.length) {
               sendCheckout(pos + 1);
               return null;
@@ -469,8 +527,16 @@
             return res.json().catch(function () {
               return {};
             }).then(function (out) {
+              if (!currentSubmission()) return;
               if (out && out.paymentUrl) {
+                if (data.consultation && opts.credentials) saveConsultationReturn(data.id, opts.credentials);
                 window.location.href = out.paymentUrl;
+                return;
+              }
+              if (data.consultation && res.status === 409 && out && out.error === "unavailable") {
+                render(host, data, Object.assign({}, opts, {
+                  credentials: null, contact: null, resume: opts.credentials,
+                }));
                 return;
               }
               var key = (out && ERROR_TEXT[out.error]) || "errGeneric";
@@ -481,6 +547,7 @@
             });
           })
           .catch(function () {
+            if (!currentSubmission()) return;
             if (pos + 1 < bases.length) {
               sendCheckout(pos + 1);
               return;
@@ -494,15 +561,6 @@
 
     if (opts.unpaid) showError(t.errUnpaid || t.errGeneric);
 
-    // Back from the payment form: the browser restores this page as it was left,
-    // with the button still disabled. Make it usable again.
-    if (typeof window.addEventListener === "function") {
-      window.addEventListener("pageshow", function (ev) {
-        if (!ev || !ev.persisted) return;
-        setBusy(false);
-      });
-    }
-
     button.addEventListener("click", submit);
     [nameInput, emailInput].forEach(function (input) {
       if (!input) return;
@@ -510,6 +568,483 @@
         if (ev.key === "Enter") submit(ev);
       });
     });
+    return dispose;
+  }
+
+  var CONSULT_COPY = {
+    ru: {
+      remaining: "Осталось",
+      discard: "Удалить запись",
+      record: "Нажмите или удерживайте для записи",
+      stop: "Остановить запись",
+      again: "Записать заново",
+      pending: "Разрешите доступ к микрофону",
+      micError: "Не удалось записать звук. Проверьте доступ к микрофону.",
+      sizeError: "Запись слишком длинная. Запишите более короткий вопрос.",
+      saveError: "Не удалось сохранить вопрос. Попробуйте ещё раз.",
+      resumeError: "Не удалось открыть сохранённый вопрос.",
+      retry: "Повторить",
+      startNew: "Задать новый вопрос",
+      saving: "Сохраняем вопрос…",
+    },
+    en: {
+      remaining: "Remaining",
+      discard: "Discard recording",
+      record: "Tap or hold to record",
+      stop: "Stop recording",
+      again: "Record again",
+      pending: "Allow microphone access",
+      micError: "Could not record audio. Check microphone access.",
+      sizeError: "Recording too long. Please record a shorter message.",
+      saveError: "Could not save your question. Please try again.",
+      resumeError: "Could not open your saved question.",
+      retry: "Retry",
+      startNew: "Ask a new question",
+      saving: "Saving your question…",
+    },
+    de: {
+      remaining: "Verbleibend",
+      discard: "Aufnahme löschen",
+      record: "Zum Aufnehmen tippen oder gedrückt halten",
+      stop: "Aufnahme stoppen",
+      again: "Erneut aufnehmen",
+      pending: "Mikrofonzugriff erlauben",
+      micError: "Aufnahme fehlgeschlagen. Prüfen Sie den Mikrofonzugriff.",
+      sizeError: "Die Aufnahme ist zu lang. Bitte nehmen Sie eine kürzere Nachricht auf.",
+      saveError: "Ihre Frage konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+      resumeError: "Ihre gespeicherte Frage konnte nicht geöffnet werden.",
+      retry: "Erneut versuchen",
+      startNew: "Neue Frage stellen",
+      saving: "Ihre Frage wird gespeichert…",
+    },
+    fr: {
+      remaining: "Temps restant",
+      discard: "Effacer l’enregistrement",
+      record: "Appuyez brièvement ou maintenez pour enregistrer",
+      stop: "Arrêter l’enregistrement",
+      again: "Réenregistrer",
+      pending: "Autorisez l’accès au microphone",
+      micError: "Enregistrement impossible. Vérifiez l’accès au microphone.",
+      sizeError: "L’enregistrement est trop long. Enregistrez un message plus court.",
+      saveError: "Impossible d’enregistrer votre question. Veuillez réessayer.",
+      resumeError: "Impossible d’ouvrir votre question enregistrée.",
+      retry: "Réessayer",
+      startNew: "Poser une nouvelle question",
+      saving: "Enregistrement de votre question…",
+    },
+    it: {
+      remaining: "Tempo rimasto",
+      discard: "Elimina registrazione",
+      record: "Tocca o tieni premuto per registrare",
+      stop: "Ferma la registrazione",
+      again: "Registra di nuovo",
+      pending: "Consenti l’accesso al microfono",
+      micError: "Registrazione non riuscita. Controlla l’accesso al microfono.",
+      sizeError: "La registrazione è troppo lunga. Registra un messaggio più breve.",
+      saveError: "Impossibile salvare la domanda. Riprova.",
+      resumeError: "Impossibile aprire la domanda salvata.",
+      retry: "Riprova",
+      startNew: "Fai una nuova domanda",
+      saving: "Salvataggio della domanda…",
+    },
+    es: {
+      remaining: "Queda",
+      discard: "Eliminar grabación",
+      record: "Toca o mantén pulsado para grabar",
+      stop: "Detener la grabación",
+      again: "Volver a grabar",
+      pending: "Permite el acceso al micrófono",
+      micError: "No se pudo grabar. Comprueba el acceso al micrófono.",
+      sizeError: "La grabación es demasiado larga. Graba un mensaje más corto.",
+      saveError: "No se pudo guardar tu pregunta. Inténtalo de nuevo.",
+      resumeError: "No se pudo abrir la pregunta guardada.",
+      retry: "Reintentar",
+      startNew: "Hacer otra pregunta",
+      saving: "Guardando tu pregunta…",
+    },
+    pt: {
+      remaining: "Tempo restante",
+      discard: "Eliminar gravação",
+      record: "Toque ou mantenha premido para gravar",
+      stop: "Parar gravação",
+      again: "Gravar novamente",
+      pending: "Permita o acesso ao microfone",
+      micError: "Não foi possível gravar. Verifique o acesso ao microfone.",
+      sizeError: "A gravação é demasiado longa. Grave uma mensagem mais curta.",
+      saveError: "Não foi possível guardar a sua pergunta. Tente novamente.",
+      resumeError: "Não foi possível abrir a pergunta guardada.",
+      retry: "Tentar novamente",
+      startNew: "Fazer uma nova pergunta",
+      saving: "A guardar a sua pergunta…",
+    },
+    nl: {
+      remaining: "Resterend",
+      discard: "Opname verwijderen",
+      record: "Tik of houd ingedrukt om op te nemen",
+      stop: "Opname stoppen",
+      again: "Opnieuw opnemen",
+      pending: "Geef toegang tot de microfoon",
+      micError: "Opnemen is mislukt. Controleer de toegang tot de microfoon.",
+      sizeError: "De opname is te lang. Neem een korter bericht op.",
+      saveError: "Uw vraag kon niet worden opgeslagen. Probeer het opnieuw.",
+      resumeError: "Uw opgeslagen vraag kon niet worden geopend.",
+      retry: "Opnieuw proberen",
+      startNew: "Een nieuwe vraag stellen",
+      saving: "Uw vraag wordt opgeslagen…",
+    },
+  };
+
+  function createRecorder(host, opts) {
+    var labels = CONSULT_COPY[opts.locale] || CONSULT_COPY.ru;
+    var limit = opts.role === "admin" ? 1800 : 900;
+    var maxBytes = (opts.role === "admin" ? 32 : 16) * 1024 * 1024;
+    var root = host.shadowRoot || host.attachShadow({ mode: "open" });
+    var button = el("button", { type: "button", className: "mic", disabled: opts.preview });
+    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>';
+    var hint = el("span", { className: "hint" });
+    function label(value) {
+      button.setAttribute("aria-label", value);
+      button.title = value;
+      hint.textContent = value;
+    }
+    label(labels.record);
+    var discard = el("button", { type: "button", hidden: true, text: labels.discard });
+    var timer = el("span", { role: "timer" });
+    var status = el("div", { role: "status" });
+    var audio = el("audio", { controls: true, hidden: true });
+    var wrap = el("div", { className: "rec", lang: opts.locale }, [button, hint, timer, audio, discard, status]);
+    var style = el("style", { text:
+      ":host{display:block}.rec{display:grid;justify-items:center;gap:.8em;padding:.6em 0;color:inherit;font:inherit}" +
+      "button{font:inherit;color:inherit;border:1px solid currentColor;border-radius:2em;padding:.7em 1em;background:transparent;" +
+      "touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}audio{max-width:100%}span{font-variant-numeric:tabular-nums}" });
+    style.textContent += ".mic{background:var(--hz-accent,#0f3d2e);color:var(--hz-on-accent,white);width:3.3em;height:3.3em;" +
+      "display:grid;place-items:center;border:0;border-radius:50%;padding:0;transition:box-shadow .12s}.hint{font-size:.82em;line-height:1.25}" +
+      "[hidden]{display:none}.rec{min-width:0;text-align:center;gap:.45em}.rec audio{width:100%}.rec [role=status]:empty{display:none}";
+    root.appendChild(style);
+    root.appendChild(wrap);
+    var session = null;
+    var previewUrl = null;
+    var destroyed = false;
+    var pointer = null;
+
+    function displayTime(seconds) {
+      return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    }
+    timer.textContent = displayTime(0);
+    function release(s) {
+      clearInterval(s.tick);
+      clearTimeout(s.deadline);
+      if (s.stream) s.stream.getTracks().forEach(function (track) { track.stop(); });
+      if (s.context) s.context.close().catch(function () {});
+      button.style.boxShadow = "";
+    }
+    function clearPreview() {
+      if (!previewUrl) return;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      audio.hidden = true;
+      discard.hidden = true;
+    }
+    function reset(s, message) {
+      if (session !== s) return;
+      session = null;
+      if (s.recorder && s.recorder.state !== "inactive") s.recorder.stop();
+      release(s);
+      label(previewUrl ? labels.again : labels.record);
+      if (opts.onBusyChange) opts.onBusyChange(false);
+      timer.textContent = displayTime(0);
+      status.textContent = message || "";
+    }
+    function stop() {
+      var s = session;
+      if (!s || s.stopping) return;
+      if (!s.recorder) { reset(s); return; } // Released while permission was pending.
+      s.stopping = true;
+      s.duration = (performance.now() - s.start) / 1000;
+      if (s.recorder.state !== "inactive") s.recorder.stop();
+    }
+    async function start() {
+      if (destroyed || session) return;
+      var s = {};
+      session = s;
+      if (opts.onBusyChange) opts.onBusyChange(true);
+      status.textContent = labels.pending;
+      try {
+        var stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+        if (session !== s) { stream.getTracks().forEach(function (track) { track.stop(); }); return; }
+        s.stream = stream;
+        var Recorder = window.MediaRecorder;
+        var mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find(function (type) {
+          return Recorder.isTypeSupported(type);
+        });
+        if (!mime) throw new Error();
+        var rec = new Recorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 });
+        s.recorder = rec;
+        var chunks = [];
+        rec.ondataavailable = function (ev) { if (ev.data.size) chunks.push(ev.data); };
+        rec.onerror = function () { reset(s, labels.micError); };
+        rec.onstop = function () {
+          if (session !== s) return;
+          var duration = s.duration || (performance.now() - s.start) / 1000;
+          var contentType = (rec.mimeType || mime).split(";")[0].toLowerCase().trim();
+          var blob = new Blob(chunks, { type: contentType });
+          reset(s);
+          if (!blob.size || duration <= 0) { status.textContent = labels.micError; return; }
+          if (blob.size > maxBytes || duration > limit + 1) { status.textContent = labels.sizeError; return; }
+          previewUrl = URL.createObjectURL(blob);
+          audio.src = previewUrl;
+          audio.hidden = false;
+          discard.hidden = false;
+          label(labels.again);
+          timer.textContent = displayTime(Math.ceil(Math.min(limit, duration)));
+          opts.onChange({ blob: blob, bytes: blob.size, contentType: contentType, duration: Math.min(limit, duration) });
+        };
+        s.start = performance.now();
+        rec.start(1000);
+        clearPreview();
+        opts.onChange(null);
+        label(labels.stop);
+        status.textContent = "";
+        timer.textContent = displayTime(0);
+        s.deadline = setTimeout(stop, limit * 1000);
+        var analyser, samples;
+        try {
+          var Context = window.AudioContext || window.webkitAudioContext;
+          s.context = new Context();
+          analyser = s.context.createAnalyser();
+          analyser.fftSize = 256;
+          s.context.createMediaStreamSource(stream).connect(analyser);
+          samples = new Uint8Array(analyser.fftSize);
+          s.context.resume().catch(function () {});
+        } catch (e) { /* recording remains usable without a volume meter */ }
+        s.tick = setInterval(function () {
+          var left = Math.max(0, Math.ceil(limit - (performance.now() - s.start) / 1000));
+          timer.textContent = displayTime(limit - left) + (left <= 60 ? " · " + labels.remaining + " " + displayTime(left) : "");
+          if (!left) { stop(); return; }
+          if (samples) {
+            analyser.getByteTimeDomainData(samples);
+            var peak = 0;
+            for (var i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i] - 128));
+            button.style.boxShadow = "0 0 0 " + (2 + Math.min(12, peak / 4)) + "px rgba(70,150,108,.3)";
+          }
+        }, 120);
+      } catch (e) { reset(s, labels.micError); }
+    }
+
+    button.addEventListener("pointerdown", function (ev) {
+      if (!ev.isPrimary || ev.button !== 0 || destroyed) return;
+      pointer = { id: ev.pointerId, started: !session };
+      button.setPointerCapture(ev.pointerId);
+      if (session) stop(); else start();
+    });
+    button.addEventListener("pointerup", function (ev) {
+      if (!pointer || ev.pointerId !== pointer.id) return;
+      // Permission prompts can outlive a hold. Once granted, the first recording
+      // continues in tap mode until the visitor explicitly stops it.
+      if (pointer.started && session && session.recorder && performance.now() - session.start >= 350) stop();
+      pointer = null;
+    });
+    button.addEventListener("pointercancel", function () {
+      pointer = null;
+      if (session && session.recorder && performance.now() - session.start >= 350) stop();
+    });
+    discard.addEventListener("click", function () {
+      if (session) return;
+      clearPreview();
+      label(labels.record);
+      timer.textContent = displayTime(0);
+      opts.onChange(null);
+    });
+    button.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    button.addEventListener("click", function (ev) {
+      if (ev.detail === 0 || !window.PointerEvent) { if (session) stop(); else start(); }
+    });
+    function leave() { if (session) reset(session); }
+    window.addEventListener("pagehide", leave);
+    return { destroy: function () {
+      if (destroyed) return;
+      destroyed = true;
+      leave();
+      clearPreview();
+      window.removeEventListener("pagehide", leave);
+      root.removeChild(wrap);
+      root.removeChild(style);
+    } };
+  }
+
+  function consumeConsultationLink() {
+    var url = new URL(window.location.href);
+    if (!url.hash.startsWith("#hz-consult=")) return null;
+    var match = /^#hz-consult=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\.([0-9a-f]+)$/i.exec(url.hash);
+    url.hash = "";
+    try { window.history.replaceState(window.history.state, "", url.href); } catch (e) {}
+    return match ? { id: match[1], token: match[2] } : null;
+  }
+
+  function saveConsultationReturn(widgetId, credentials) {
+    try {
+      var key = "hz-consultation:" + widgetId;
+      if (credentials) window.sessionStorage.setItem(key, JSON.stringify({
+        id: credentials.id, token: credentials.token, until: Date.now() + 7 * 86400000,
+      }));
+      else window.sessionStorage.removeItem(key);
+    } catch (e) { /* Denied storage still allows recovery by email. */ }
+  }
+
+  function readConsultationReturn(widgetId) {
+    try {
+      var value = JSON.parse(window.sessionStorage.getItem("hz-consultation:" + widgetId) || "null");
+      if (value && value.until > Date.now() && /^[0-9a-f-]{36}$/i.test(value.id)
+        && /^[0-9a-f]{64}$/.test(value.token)) return { id: value.id, token: value.token };
+    } catch (e) { /* Denied or corrupt storage. */ }
+    saveConsultationReturn(widgetId, null);
+    return null;
+  }
+
+  function checkoutPageUrl(consultation) {
+    var url = new URL(window.location.href);
+    if (consultation) return url.origin + url.pathname;
+    if (url.hash.startsWith("#hz-consult=")) url.hash = "";
+    return url.href;
+  }
+
+  async function consultationPost(bases, action, body) {
+    for (var i = 0; i < bases.length; i++) {
+      var response;
+      try {
+        response = await timedFetch(bases[i] + "/api/consultations/" + action, {
+          method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }, CHECKOUT_TIMEOUT_MS);
+        if (response.ok) return await response.json();
+      } catch (error) {
+        if (i + 1 === bases.length) throw error;
+        continue;
+      }
+      if (response.status < 500 || i + 1 === bases.length) {
+        var failure = new Error();
+        failure.status = response.status;
+        throw failure;
+      }
+    }
+    throw new Error();
+  }
+
+  function consultationStep(card, data, opts, bases, isCurrent, checkout) {
+    var copy = CONSULT_COPY[data.locale] || CONSULT_COPY.ru;
+    var recordingBusy = false;
+    var uploaded = false;
+    var recording = null;
+    var recorder = null;
+    var busy = false;
+    var lastPayload = null;
+    var requestId = null;
+    var text = el("textarea", { className: "field", rows: 5, maxlength: 12000, "aria-label": data.texts.questionPrompt });
+    var audioHost = el("div", { className: "mic-host" });
+    var next = el("button", { type: "button", className: "pay" });
+    var status = el("div", { role: "status" });
+    var price = data.prices && data.prices[data.defaultMethod];
+    var question = el("fieldset", { className: "question" }, [
+      el("legend", { className: "title", text: data.texts.questionPrompt }),
+      price && el("div", { className: "price", text: formatPrice(price, data.locale) }),
+      multiline(data.texts.questionNotice || "", "text"),
+      el("div", { className: "question-input" }, [text, audioHost]), status, next,
+    ]);
+    function refresh() {
+      var written = text.value.trim();
+      text.disabled = busy || recordingBusy || !!recording;
+      audioHost.inert = busy || !!written;
+      next.textContent = busy ? copy.saving : data.texts.questionContinue;
+      next.disabled = busy || recordingBusy || (!opts.preview && !written && !recording);
+      next.className = busy ? "pay busy" : "pay";
+      question.disabled = busy;
+    }
+    text.addEventListener("input", refresh);
+
+    next.addEventListener("click", async function () {
+      var payload = recording || text.value.trim();
+      if (busy || recordingBusy || !isCurrent() || (!payload && !opts.preview)) return;
+      if (opts.preview) { checkout({}, {}); return; }
+      busy = true;
+      status.textContent = "";
+      refresh();
+      try {
+        if (lastPayload !== payload) {
+          requestId = window.crypto.randomUUID();
+          uploaded = false;
+          lastPayload = payload;
+        }
+        var body = { widgetId: data.id, requestId: requestId };
+        if (!recording) body.text = payload;
+        else Object.assign(body, { bytes: payload.bytes, duration: payload.duration, contentType: payload.contentType });
+        var draft = await consultationPost(bases, "draft", body);
+        if (!isCurrent()) return;
+        if (typeof draft.id !== "string" || !draft.id || typeof draft.token !== "string" || !draft.token) throw new Error();
+        var credentials = { id: draft.id, token: draft.token };
+        if (recording) {
+          // A lost PUT response can leave the file already present. The signed URL is
+          // insert-only. The authenticated confirm endpoint verifies its size and MIME.
+          if (!uploaded && draft.ready !== true) {
+            var target = new URL(draft.uploadUrl);
+            if (target.protocol !== "https:") throw new Error();
+            var put = await timedFetch(target.href, {
+              method: "PUT", headers: { "Content-Type": payload.contentType },
+              body: payload.blob, referrerPolicy: "no-referrer", credentials: "omit",
+            }, 120000).catch(function () { return null; });
+            uploaded = !!(put && put.ok);
+          }
+          if (!isCurrent()) return;
+          try { await consultationPost(bases, "confirm", credentials); }
+          catch (err) { if (err.status === 409) uploaded = false; throw err; }
+        }
+        if (isCurrent()) checkout(credentials, {});
+      } catch (e) {
+        if (isCurrent()) { busy = false; status.textContent = copy.saveError; refresh(); }
+      }
+    });
+
+    function showQuestion() {
+      card.replaceChildren(question);
+      if (!recorder) recorder = createRecorder(audioHost, {
+        role: "user", locale: data.locale, preview: opts.preview,
+        onChange: function (value) { recording = value; refresh(); },
+        onBusyChange: function (on) { recordingBusy = on; refresh(); },
+      });
+      refresh();
+    }
+    if (opts.resume && !opts.preview) {
+      var retry = el("button", { type: "button", text: copy.retry });
+      var fresh = el("button", { type: "button", text: copy.startNew });
+      async function validate() {
+        card.replaceChildren(el("div", { role: "status", text: "…" }));
+        try {
+          var contact = await consultationPost(bases, "resume", Object.assign({ widgetId: data.id }, opts.resume));
+          if (typeof contact.email !== "string" || typeof contact.name !== "string") throw new Error();
+          if (isCurrent()) checkout(opts.resume, contact);
+        } catch (e) {
+          if (!isCurrent()) return;
+          if (e.status === 404 || e.status === 410 || e.status === 409) {
+            saveConsultationReturn(data.id, null);
+            showQuestion();
+            status.textContent = copy.resumeError;
+          } else card.replaceChildren(el("div", { role: "status", text: copy.resumeError }), retry, fresh);
+        }
+      }
+      retry.addEventListener("click", validate);
+      fresh.addEventListener("click", function () {
+        saveConsultationReturn(data.id, null);
+        showQuestion();
+      });
+      validate();
+    } else showQuestion();
+    return function () {
+      text.value = "";
+      if (recorder) recorder.destroy();
+      lastPayload = recording = null;
+    };
   }
 
   function normalizeBase(value) {
@@ -643,8 +1178,10 @@
         var ordered = [base].concat(bases.filter(function (b) {
           return b !== base;
         }));
+        if (data.consultation && returnPaidId === id) saveConsultationReturn(id, null);
         render(host, data, {
           apiBases: ordered,
+          resume: consultationLink || (data.consultation && returnUnpaidId === id ? readConsultationReturn(id) : null),
           thanks: returnPaidId === id,
           unpaid: returnUnpaidId === id,
         });
@@ -654,15 +1191,19 @@
     start();
   }
 
+  var consultationLink = consumeConsultationLink();
+
   function mountAll() {
     var scripts = document.querySelectorAll("script[data-id][src*='widget.js']");
-    for (var i = 0; i < scripts.length; i++) mount(scripts[i]);
+    for (var i = 0; i < scripts.length; i++) window.HarmonizerWidget.mount(scripts[i]);
   }
 
-  window.HarmonizerWidget = window.HarmonizerWidget || { render: render };
+  if (!window.HarmonizerWidget || !window.HarmonizerWidget.createRecorder) {
+    window.HarmonizerWidget = { render: render, createRecorder: createRecorder, mount: mount };
+  }
 
   var current = document.currentScript;
-  if (current && current.getAttribute("data-id")) mount(current);
+  if (current && current.getAttribute("data-id")) window.HarmonizerWidget.mount(current);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountAll);
   } else {

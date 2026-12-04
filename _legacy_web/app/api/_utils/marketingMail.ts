@@ -11,6 +11,7 @@ import { sendMarketingEmailViaSes } from "./sesMarketingSend";
 export type MarketingSendInput = {
   to: string;
   idempotencyKey?: string;
+  singleAttempt?: boolean;
   subject: string;
   html: string;
   text: string;
@@ -23,7 +24,7 @@ export type MarketingSendInput = {
 
 export type MarketingSendResult =
   | { ok: true; resendId: string }
-  | { ok: false; detail: string };
+  | { ok: false; detail: string; uncertain?: boolean };
 
 /**
  * Letters that look Latin but are Cyrillic. A Russian keyboard or a paste
@@ -186,6 +187,7 @@ async function sendViaResend(
   if (!res.ok) {
     return {
       ok: false,
+      uncertain: res.status >= 500 || res.status === 409,
       detail: `Resend HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 400)}` : ""}`,
     };
   }
@@ -197,7 +199,7 @@ async function sendViaResend(
     /* ignore */
   }
   if (!resendId) {
-    return { ok: false, detail: "Resend response missing id" };
+    return { ok: false, detail: "Resend response missing id", uncertain: true };
   }
   return { ok: true, resendId };
 }
@@ -221,6 +223,7 @@ export async function sendMarketingEmail(
       html: input.html,
       text: input.text,
       unsubscribeUrl: input.unsubscribeUrl,
+      singleAttempt: input.singleAttempt,
     });
     if (!result.ok) return result;
     return { ok: true, resendId: result.messageId };

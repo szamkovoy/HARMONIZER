@@ -49,6 +49,17 @@ export type FulfillContractRow = {
   catalog_id?: string | null;
 };
 
+function widgetReceipt(contract: FulfillContractRow, payment: {
+  amount?: number | null; currency?: string | null; paidAt?: string | null;
+}) {
+  if (contract.source !== "widget") return {};
+  const paidAt = new Date(payment.paidAt ?? "");
+  return { widget_receipt: {
+    amount: payment.amount ?? contract.amount, currency: payment.currency ?? contract.currency,
+    at: Number.isFinite(paidAt.getTime()) ? paidAt.toISOString() : new Date().toISOString(),
+  } };
+}
+
 export async function findPaymentContract(
   db: SupabaseClient,
   contractId: string,
@@ -218,7 +229,7 @@ export async function fulfillFirstPaymentSuccess(
 
     const { error: contractError } = await db
       .from("payment_contracts")
-      .update({ status: "active", updated_at: nowIso, ...(userId ? { user_id: userId } : {}) })
+      .update({ status: "active", ...widgetReceipt(contract, params), updated_at: nowIso, ...(userId ? { user_id: userId } : {}) })
       .eq("contract_id", contractId);
     if (contractError) throw contractError;
 
@@ -291,6 +302,7 @@ export async function fulfillFirstPaymentSuccess(
     .from("payment_contracts")
     .update({
       status: "active",
+      ...widgetReceipt(contract, params),
       current_period_end: periodEnd.toISOString(),
       updated_at: nowIso,
       ...(contract.user_id ? { user_id: contract.user_id } : {}),
@@ -419,7 +431,7 @@ async function activateTierPass(
 
   const { error: contractError } = await db
     .from("payment_contracts")
-    .update({ status: "active", current_period_end: periodEnd.toISOString(), updated_at: nowIso })
+    .update({ status: "active", ...widgetReceipt(contract, params), current_period_end: periodEnd.toISOString(), updated_at: nowIso })
     .eq("contract_id", contractId);
   if (contractError) throw contractError;
 
