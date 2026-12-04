@@ -9,7 +9,9 @@
  *
  * Rules:
  * - No OTP / invite email (auth.admin.createUser + email_confirm)
- * - Groups/courses only when --with-groups and column present (Экспорт_всех)
+ * - Groups/courses only when --with-groups and column present
+ *   («id групп пользователя» or «id групп пользователя/дата добавления»,
+ *   values «123» or «123:YYYY-MM-DD», comma/semicolon separated)
  * - Live Harmonizer users (onboarded_at|last_seen_at): keep name/city/country;
  *   still set phone + course links; do not reset membership/trial
  * - CRM-only: email_only segment (crm_imported_at, null onboarded/last_seen)
@@ -289,7 +291,11 @@ function parseFileRows(path, { allowGroups }) {
   const iBirth = idx("Дата рождения", true);
   const iCountry = idx("Страна", true);
   const iCity = idx("Город", true);
-  const iGroups = allowGroups ? idx("id групп пользователя", true) : -1;
+  const iGroups = allowGroups
+    ? header.findIndex(
+        (h) => h === "id групп пользователя" || h.startsWith("id групп пользователя/"),
+      )
+    : -1;
 
   const out = [];
   for (const r of rows.slice(1)) {
@@ -306,7 +312,7 @@ function parseFileRows(path, { allowGroups }) {
     if (iGroups >= 0 && r[iGroups]) {
       groupIds = String(r[iGroups])
         .split(/[,;]/)
-        .map((s) => s.trim())
+        .map((s) => s.trim().split(":")[0].trim())
         .filter(Boolean)
         .map(Number)
         .filter((n) => Number.isFinite(n));
