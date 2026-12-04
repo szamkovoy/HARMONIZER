@@ -19,6 +19,7 @@ export type AdminLedgerRow = {
   display_name?: string;
   email?: string;
   contract_id?: string | null;
+  consultation_id?: string | null;
   /** Gateway contract status (active|cancelled|refunded|…). */
   status?: string | null;
   refundable?: boolean;
@@ -68,7 +69,7 @@ export async function loadAdminPaymentLedger(
   let contractsQuery = db
     .from("payment_contracts")
     .select(
-      "id, contract_id, user_id, amount, currency, tier, status, provider, product_kind, product_ref, current_period_end, buyer_email, created_at, provider_payment_id, users(display_name)",
+      "id, contract_id, consultation_id, user_id, amount, currency, tier, status, provider, product_kind, product_ref, current_period_end, buyer_email, created_at, provider_payment_id, users(display_name)",
     )
     .in("status", ["active", "cancelled", "refunded"])
     .not("amount", "is", null)
@@ -166,6 +167,7 @@ export async function loadAdminPaymentLedger(
       display_name: ledgerDisplayName(user?.display_name, email === "—" ? null : email),
       email,
       contract_id: c.contract_id as string,
+      consultation_id: c.consultation_id ?? null,
       status,
       refundable: status === "active" || status === "cancelled",
       product_kind: (c.product_kind as string | null) ?? null,

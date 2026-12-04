@@ -59,3 +59,5 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
 - **Gemini env rename** — legacy `AI_MODEL_STANDARD_FALLBACK` / `AI_MODEL_PREMIUM_FALLBACK` удалены; если Vercel/локальное окружение не синхронизировано на единый `AI_MODEL_FALLBACK`, dialog-маршруты будут падать ещё до обращения к модели.
 
 courses: новая миграция ежедневных интенсивов, service-only RPC, прежний cron/lease и RLS. TypeScript flags поддерживают явные .ts-импорты операторских Node-команд.
+
+Веб-виджет и админка используют закрытый `consultation-audio` через одноразовое создание объекта и ограниченные по времени ссылки на воспроизведение.

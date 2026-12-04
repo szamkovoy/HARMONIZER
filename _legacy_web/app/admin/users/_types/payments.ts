@@ -15,6 +15,7 @@ export type AdminPaymentRow = {
   display_name?: string;
   email?: string;
   contract_id?: string | null;
+  consultation_id?: string | null;
   status?: string | null;
   refundable?: boolean;
   product_kind?: string | null;

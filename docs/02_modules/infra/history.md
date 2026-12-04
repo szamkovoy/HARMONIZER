@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.41
-updated: 2026-11-27
+version: 1.42
+updated: 2026-12-04
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-04 — Консультации
+
+Короткие запросы виджета используют запасной маршрут через hz-proxy. Закрытое аудио загружается в Storage, удаление файлов отделено от сохранения платёжной истории.
 
 ## 2026-11-27 — Публикация прямой выдачи картинок писем
 

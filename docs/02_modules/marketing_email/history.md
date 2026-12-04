@@ -1,7 +1,7 @@
 ---
 id: 02_modules/marketing_email/history
 title: Marketing Email History
-version: 1.56
+version: 1.57
 updated: 2026-12-04
 depends_on: [02_modules/marketing_email/spec]
 code_refs:
@@ -28,6 +28,10 @@ code_refs:
     supabase/migrations/20261021132659_email_campaign_send_status_backfill.sql,
   ]
 ---
+
+## 2026-12-04 — Консультации
+
+Оплата с виджета создаёт уведомление владельцу. Для консультации добавлены напоминание об оплате и письмо со ссылкой на опубликованный ответ.
 
 ## 2026-12-04 — Цепочки не подчиняются правилу молчания
 

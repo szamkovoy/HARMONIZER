@@ -228,6 +228,11 @@ export function PaymentHistorySection({
                   )
                 ) : null}
                 <TierBadge tier={payment.tier} />
+                {payment.kind === "gateway" && payment.consultation_id ? (
+                  <Link href={`/admin/consultations/${payment.consultation_id}`} className="text-emerald-700 underline">
+                    Консультация
+                  </Link>
+                ) : null}
                 {kindLabel ? <span className={paymentKindBadgeClass(payment)}>{kindLabel}</span> : null}
                 <span className="font-semibold text-zinc-800">
                   {payment.amount > 0

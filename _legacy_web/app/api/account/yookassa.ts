@@ -49,6 +49,7 @@ export type YookassaPayment = {
   };
   metadata?: Record<string, string>;
   created_at?: string;
+  captured_at?: string;
   cancellation_details?: { party?: string; reason?: string };
 };
 

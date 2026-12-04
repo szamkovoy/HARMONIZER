@@ -85,6 +85,7 @@ export async function runWidgetFailedNotices(
       "contract_id,buyer_email,buyer_locale,buyer_name,catalog_id,widget_id,page_url,provider,currency,failure_reason,updated_at",
     )
     .eq("status", "failed")
+    .is("consultation_id", null)
     .eq("source", "widget")
     .is("failed_notice_sent_at", null)
     .not("buyer_email", "is", null)

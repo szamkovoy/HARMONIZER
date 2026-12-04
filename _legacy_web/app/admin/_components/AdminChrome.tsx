@@ -32,6 +32,7 @@ const NAV_ITEMS = [
   { href: "/admin/email", label: "Рассылки", icon: Mail },
   { href: "/admin/feedback", label: "Поддержка", icon: LifeBuoy },
   { href: "/admin/users", label: "Пользователи", icon: CircleUserRound },
+  { href: "/admin/consultations", label: "Консультации", icon: MessagesSquare },
   { href: "/admin/payments", label: "Платежи", icon: CreditCard },
   { href: "/admin/prompts", label: "Промпты", icon: SlidersHorizontal },
 ] as const;

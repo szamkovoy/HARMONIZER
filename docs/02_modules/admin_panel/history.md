@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.16
+version: 1.17
 updated: 2026-12-04
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-04 — Консультации
+
+Добавлены список консультаций с подгрузкой, карточка для записи и замены голосового ответа и переход из платежа.
 
 ## 2026-12-04 — Импорт контактов GetCourse после 15 сентября
 

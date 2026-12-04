@@ -1,3 +1,5 @@
+import { webcrypto } from "node:crypto";
+import { getWidgetEditableDefaults, WIDGET_LOCALES } from "../../../lib/paymentWidget/copy";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +87,12 @@ describe("widget paid return", () => {
 
 type MiniNode = {
   tag: string;
+  innerHTML: string;
+  replaceChildren: (...children: MiniNode[]) => void;
+  setPointerCapture: () => void;
+  removeAttribute: (key: string) => void;
+  pause: () => void;
+  load: () => void;
   className: string;
   textContent: string;
   children: MiniNode[];
@@ -126,6 +134,11 @@ function miniNode(tag: string): MiniNode {
       self.className = self.className.split(/\s+/).filter((part) => part !== name).join(" ");
     },
   };
+  self.replaceChildren = (...children) => { self.children = children; };
+  self.setPointerCapture = () => {};
+  self.removeAttribute = (key) => { delete self.attrs[key]; };
+  self.pause = () => {};
+  self.load = () => {};
   self.setAttribute = (key, value) => {
     self.attrs[key] = value;
   };
@@ -413,6 +426,10 @@ type FetchCall = { url: string; init?: unknown };
  * drive the config-load path (data-api base → Supabase fallback → Vercel).
  */
 function bootMountPage(opts: {
+  href?: string;
+  sessionStorage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  media?: { getUserMedia: () => Promise<unknown>; Recorder: unknown };
+
   scriptAttrs: Record<string, string>;
   scriptSrc: string;
   fetchImpl: (url: string, init?: unknown) => Promise<unknown>;
@@ -431,10 +448,27 @@ function bootMountPage(opts: {
       return node;
     },
   };
+  const events = new Map<string, Set<(ev: unknown) => void>>();
+  const location = { href: opts.href || "https://site.ru/consult/" };
   const window = {
-    history: { state: null, replaceState() {} },
-    location: { href: "https://site.ru/consult/" },
-    navigator: { language: "ru", languages: ["ru"] },
+    crypto: webcrypto,
+    sessionStorage: opts.sessionStorage,
+    MediaRecorder: opts.media?.Recorder,
+    PointerEvent: class {},
+    AudioContext: class {
+      createAnalyser() { return { fftSize: 256, getByteTimeDomainData: (array: Uint8Array) => array.fill(180) }; }
+      createMediaStreamSource() { return { connect() {} }; }
+      async close() {}
+      async resume() {}
+    },
+    addEventListener(type: string, fn: (ev: unknown) => void) {
+      if (!events.has(type)) events.set(type, new Set());
+      events.get(type)!.add(fn);
+    },
+    removeEventListener(type: string, fn: (ev: unknown) => void) { events.get(type)?.delete(fn); },
+    history: { state: null, replaceState(_state: unknown, _title: string, href: string) { location.href = href; } },
+    location,
+    navigator: { language: "ru", languages: ["ru"], mediaDevices: opts.media },
     document,
   };
   const calls: FetchCall[] = [];
@@ -451,13 +485,14 @@ function bootMountPage(opts: {
     history: window.history,
     URL,
     Intl,
+    performance, Blob, setInterval, clearInterval,
     setTimeout,
     clearTimeout,
     fetch,
   });
   runInContext(source, context);
   const host = script.parentNode.inserted[0] ?? null;
-  return { window, calls, host, script };
+  return { window, calls, host, script, events };
 }
 
 async function flushMicrotasks(rounds = 8) {
@@ -634,5 +669,251 @@ describe("widget checkout fallbacks", () => {
     expect(page.window.location.href).toBe("https://pay.example/legacy");
     expect(page.calls.length).toBe(1);
     expect(page.calls[0].url).toContain("https://api.test/api/widget/w1/checkout");
+  });
+});
+
+const credentials = { id: "72a28d23-f3f9-4ce8-af37-6c47bbee53f7", token: "a1b2c3" };
+const fixtureUrl = "https://zamkovoi.yoga/landing";
+const response = (data: unknown, status = 200) =>
+  Promise.resolve({ ok: status < 300, status, json: async () => data });
+type TestPage = ReturnType<typeof bootMountPage>;
+
+function consultationPage(handler: (path: string, init: RequestInit) => Promise<unknown>, extras: {
+  href?: string;
+  sessionStorage?: Parameters<typeof bootMountPage>[0]["sessionStorage"];
+  media?: Parameters<typeof bootMountPage>[0]["media"];
+  locale?: typeof WIDGET_LOCALES[number];
+} = {}) {
+  const locale = extras.locale || "ru";
+  return bootMountPage({
+    ...extras,
+    href: extras.href || fixtureUrl,
+    scriptAttrs: { "data-id": "w1", "data-lang": locale, "data-api": "https://api.test" },
+    scriptSrc: "https://api.test/widget.js",
+    fetchImpl: (url, init) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/widget/w1") return response({
+        ...WIDGET_CONFIG, consultation: true, locale, texts: getWidgetEditableDefaults(locale),
+        elements: [{ type: "name", visible: true }, ...WIDGET_CONFIG.elements],
+      });
+      return handler(path, init as RequestInit);
+    },
+  });
+}
+
+function node(page: TestPage, predicate: (node: MiniNode) => boolean) {
+  const found = findNode(page.host!, predicate);
+  if (!found) throw new Error("Missing UI element");
+  return found;
+}
+function event(target: MiniNode, type: string, fields: Record<string, unknown> = {}) {
+  for (const listener of target.listeners[type] || []) listener({ preventDefault() {}, ...fields });
+}
+function sendQuestion(page: TestPage) {
+  event(node(page, n => n.className.startsWith("pay")), "click");
+}
+function edit(page: TestPage, value: string) {
+  const input = node(page, n => n.tag === "textarea");
+  input.value = value;
+  event(input, "input");
+}
+function mediaFixture() {
+  const stopTrack = vi.fn();
+  const stream = { getTracks: () => [{ stop: stopTrack }] };
+  let grant!: (stream: unknown) => void;
+  const getUserMedia = vi.fn()
+    .mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }))
+    .mockResolvedValue(stream);
+  class Recorder {
+    static isTypeSupported = () => true;
+    state = "inactive";
+    mimeType = "audio/webm;codecs=opus";
+    ondataavailable!: (event: { data: Blob }) => void;
+    onstop!: () => void;
+    start() { this.state = "recording"; }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({ data: new Blob(["sound"]) });
+      this.onstop();
+    }
+  }
+  return { media: { getUserMedia, Recorder }, grant: () => grant(stream), stopTrack };
+}
+const pointer = { isPrimary: true, button: 0, pointerId: 1 };
+
+describe("consultation landing and shared recorder", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each(WIDGET_LOCALES)("renders price, response time, textarea, mic and submit before permission in %s", async locale => {
+    const { media } = mediaFixture();
+    const page = consultationPage(() => response({}), { locale, media });
+    await flushMicrotasks();
+    expect(node(page, n => n.className === "price").children.length + node(page, n => n.className === "price").textContent.length).toBeGreaterThan(0);
+    expect(node(page, n => n.tag === "#text" && n.textContent.includes("24"))).toBeTruthy();
+    expect(node(page, n => n.tag === "textarea").attrs.maxlength).toBe(12000);
+    expect(node(page, n => n.className === "mic").innerHTML).toContain("<svg");
+    expect(node(page, n => n.className === "pay").textContent).toBe(getWidgetEditableDefaults(locale).questionContinue);
+    expect(media.getUserMedia).not.toHaveBeenCalled();
+    expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+  });
+
+  it("reuses the UUID across lost responses and double taps, changes it for edited text, keeps question out of checkout", async () => {
+    const drafts: Record<string, string>[] = [];
+    let accepted = false;
+    let checkout;
+    const page = consultationPage((path, init) => {
+      if (path.endsWith("/draft")) {
+        drafts.push(JSON.parse(String(init.body)));
+        return accepted ? response(credentials) : response({}, 429);
+      }
+      checkout = JSON.parse(String(init.body));
+      return response({ paymentUrl: "https://pay.test" });
+    });
+    await flushMicrotasks();
+    edit(page, "question one");
+    sendQuestion(page);
+    sendQuestion(page);
+    await flushMicrotasks();
+    sendQuestion(page);
+    await flushMicrotasks();
+    accepted = true;
+    edit(page, "question two");
+    sendQuestion(page);
+    await flushMicrotasks();
+    expect(drafts).toHaveLength(3);
+    expect(drafts[0]).toEqual(drafts[1]);
+    expect(drafts[0].requestId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(drafts[2].requestId).not.toBe(drafts[1].requestId);
+    pressPay(page.host!);
+    await flushMicrotasks();
+    expect(checkout).toMatchObject({ consultationId: credentials.id, consultationToken: credentials.token });
+    expect(JSON.stringify(checkout)).not.toContain("question");
+  });
+
+  it("restores the same question after a full payment-provider redirect and clears it on success", async () => {
+    const saved = new Map<string, string>();
+    const sessionStorage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => { saved.set(key, value); },
+      removeItem: (key: string) => { saved.delete(key); },
+    };
+    const registered = { ...credentials, token: "ab".repeat(32) };
+    const handler = vi.fn((path: string, init: RequestInit) => {
+      if (path.endsWith("/draft")) return response(registered);
+      if (path.endsWith("/resume")) {
+        expect(JSON.parse(String(init.body))).toEqual({ widgetId: "w1", ...registered });
+        return response({ name: "Reader", email: "reader@example.org" });
+      }
+      return response({ paymentUrl: "https://payment.test/checkout" });
+    });
+    const first = consultationPage(handler, { sessionStorage });
+    await flushMicrotasks(20);
+    edit(first, "Sensitive question");
+    sendQuestion(first);
+    await flushMicrotasks(20);
+    pressPay(first.host!);
+    await flushMicrotasks(20);
+    expect(first.window.location.href).toBe("https://payment.test/checkout");
+    expect(saved.size).toBe(1);
+    expect(JSON.stringify([...saved.values()])).not.toContain("Sensitive question");
+
+    const pending = consultationPage(handler, { href: fixtureUrl + "?hz_unpaid=w1", sessionStorage });
+    await flushMicrotasks(20);
+    expect(node(pending, n => n.attrs.type === "email").value).toBe("reader@example.org");
+    expect(handler.mock.calls.filter(([path]) => path.endsWith("/draft"))).toHaveLength(1);
+
+    consultationPage(handler, { href: fixtureUrl + "?hz_paid=w1", sessionStorage });
+    await flushMicrotasks(20);
+    expect(saved.size).toBe(0);
+  });
+
+  it("strips the fragment, validates widget ownership and scrubs contact on a stale back/forward restore", async () => {
+    let expired = false;
+    const resume = vi.fn((_path: string, init: RequestInit) => {
+      expect(JSON.parse(String(init.body))).toEqual({ widgetId: "w1", ...credentials });
+      return expired ? response({}, 410) : response({ name: "Reader", email: "reader@example.org" });
+    });
+    const page = consultationPage(resume, { href: fixtureUrl + "#hz-consult=" + credentials.id + "." + credentials.token });
+    await flushMicrotasks(20);
+    expect(page.window.location.href).toBe(fixtureUrl);
+    expect(node(page, n => n.attrs.type === "email").value).toBe("reader@example.org");
+    expired = true;
+    for (const name of ["pagehide", "pageshow"]) {
+      for (const fn of Array.from(page.events.get(name) || [])) fn({ persisted: true });
+    }
+    await flushMicrotasks(20);
+    expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+    expect(node(page, n => n.tag === "textarea").value).toBe("");
+    expect(resume).toHaveBeenCalledTimes(2);
+  });
+
+  it("continues after first permission, meters audio, plays it back and retries a verified upload without a second PUT", async () => {
+    vi.useFakeTimers();
+    const mic = mediaFixture();
+    let confirmed = false;
+    const drafts: Record<string, unknown>[] = [];
+    const puts: RequestInit[] = [];
+    const page = consultationPage((path, init) => {
+      if (path.endsWith("/draft")) {
+        drafts.push(JSON.parse(String(init.body)));
+        return response(confirmed ? { ...credentials, ready: true } : { ...credentials, uploadUrl: "https://storage.test/signed" });
+      }
+      if (path === "/signed") { puts.push(init); return response({}); }
+      if (path.endsWith("/confirm")) return response({}, confirmed ? 200 : 409);
+      throw new Error("unexpected request");
+    }, { media: mic.media });
+    await flushMicrotasks();
+    const button = node(page, n => n.className === "mic");
+    event(button, "pointerdown", pointer);
+    vi.advanceTimersByTime(600);
+    event(button, "pointerup", pointer);
+    mic.grant();
+    await flushMicrotasks();
+    expect(button.attrs["aria-label"]).toContain("Остановить");
+    vi.advanceTimersByTime(1_200);
+    expect(node(page, n => n.attrs.role === "timer").textContent).toBe("0:01");
+    expect(button.style).toHaveProperty("boxShadow");
+    event(button, "pointerdown", pointer);
+    expect(button.attrs["aria-label"]).toContain("заново");
+    expect(mic.stopTrack).toHaveBeenCalledTimes(1);
+    sendQuestion(page);
+    await flushMicrotasks(20);
+    expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+    confirmed = true;
+    sendQuestion(page);
+    await flushMicrotasks(20);
+    expect(node(page, n => n.attrs.type === "email")).toBeTruthy();
+    expect(puts).toHaveLength(1);
+    expect(puts[0]).toMatchObject({ method: "PUT", headers: { "Content-Type": "audio/webm" } });
+    expect(puts[0].body).toBeInstanceOf(Blob);
+    expect(drafts[0]).toMatchObject({ contentType: "audio/webm", bytes: 5, duration: 1.2 });
+    expect(drafts[0]).toEqual(drafts[1]);
+    expect(page.calls.filter(c => c.url.endsWith("/confirm"))).toHaveLength(2);
+  });
+
+  it.each([["user", 900], ["admin", 1800]] as const)("shows last-minute countdown, auto-stops and supports hold to re-record for %s", async (role, limit) => {
+    vi.useFakeTimers();
+    const mic = mediaFixture();
+    const page = consultationPage(() => response({}), { media: mic.media, locale: "en" });
+    await flushMicrotasks();
+    const parent = miniNode("div");
+    const onChange = vi.fn();
+    const api = (page.window as unknown as { HarmonizerWidget: { createRecorder(host: MiniNode, opts: unknown): { destroy(): void } } }).HarmonizerWidget;
+    const control = api.createRecorder(parent, { role, locale: "en", onChange });
+    const button = findNode(parent, n => n.className === "mic")!;
+    event(button, "click", { detail: 0 });
+    mic.grant();
+    await flushMicrotasks();
+    vi.advanceTimersByTime((limit - 59) * 1000);
+    expect(findNode(parent, n => n.attrs.role === "timer")!.textContent).toContain("Remaining");
+    vi.advanceTimersByTime(59_000);
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ duration: limit });
+    event(button, "pointerdown", pointer);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(500);
+    event(button, "pointerup", pointer);
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ duration: 0.5 });
+    control.destroy();
+    expect(mic.stopTrack).toHaveBeenCalledTimes(2);
   });
 });
