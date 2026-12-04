@@ -1,14 +1,15 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.144
-updated: 2026-11-30
+version: 3.145
+updated: 2026-12-04
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-04: Имена для русской рассылки: словарь `given_name_aliases` и триггер на `display_name` (латиница → согласованная форма, только locale `ru`). Миграция `20261204160000`. `profile/spec.md`, `profile/history.md`.
 - 2026-11-30: `creative-power`: отступы `&nbsp;` над/под inline-фото в письмах, миграция `20261130174000`.
 
 - 2026-11-30: `creative-power`: 38 inline-фото писем с GetCourse (не шапка), миграция `20261130173000`. `courses/history.md`.

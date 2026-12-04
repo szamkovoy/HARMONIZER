@@ -1,11 +1,15 @@
 ---
 id: 02_modules/profile/history
 title: Profile History
-version: 1.51
-updated: 2026-11-21
+version: 1.52
+updated: 2026-12-04
 depends_on: [01_foundation/architecture, 02_modules/subscription/spec, 02_modules/astro/spec]
 code_refs: [modules/auth/AuthProvider.tsx, modules/auth/bootstrapRecoverSession.ts, app/onboarding.tsx, app/(tabs)/profile.tsx, modules/profile/core/localeRebuild.ts, modules/profile/ui/LocaleRebuildModal.tsx, modules/profile/core/periodPresets.ts, modules/profile/core/rangeTrendChart.ts, modules/profile/i18n/profile.ts, modules/profile/ui/PeriodSelector.tsx, modules/profile/ui/ProfileEmptyState.tsx, modules/profile/ui/ProfileReportCard.tsx, modules/profile/ui/ProfileReports.tsx, modules/profile/ui/RangeTrendChart.tsx, services/profileReports.ts, modules/home/ui/NatalBirthDataModal.tsx, modules/onboarding/birthDateFormat.ts, modules/onboarding/MaskedTextInput.tsx, services/homeDayContentReloadRequest.ts, services/localeDayContentEnsure.ts]
 ---
+
+## 2026-12-04 — Имя в русской рассылке
+
+Согласованный список имён записан в `given_name_aliases`. У русского профиля латинское имя заменяется точным попаданием в словарь, опечатки из списка и буквы-двойники внутри кириллицы тоже. Приветствие письма по-прежнему берёт только `display_name`. Новая запись имени при русском языке проходит тот же словарь; смена языка с английского на русский уже введённое имя не трогает.
 
 ## 2026-11-21 — Урок курса в браузере
 
