@@ -28,7 +28,7 @@ function insertDb(error: { code?: string; message?: string } | null): SupabaseCl
 describe("unsuccessful payment classification", () => {
   const now = new Date("2026-11-13T12:00:00.000Z");
 
-  it("keeps failed, renewal/lapsed cancels, and pending older than 30 minutes", () => {
+  it("keeps failed, renewal/lapsed cancels, and pending older than an hour", () => {
     expect(isLapsedFailureReason("renewal: Bank's malfunction")).toBe(true);
     expect(isLapsedFailureReason("lapsed: no renewal")).toBe(true);
     expect(isLapsedFailureReason("Declined by 3-D Secure")).toBe(false);
@@ -45,8 +45,8 @@ describe("unsuccessful payment classification", () => {
         now,
       ),
     ).toBe(null);
-    const fresh = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
-    const stale = new Date(now.getTime() - 31 * 60 * 1000).toISOString();
+    const fresh = new Date(now.getTime() - 59 * 60 * 1000).toISOString();
+    const stale = new Date(now.getTime() - 61 * 60 * 1000).toISOString();
     expect(classifyUnsuccessful({ status: "pending", created_at: fresh }, now)).toBe(null);
     expect(classifyUnsuccessful({ status: "pending", created_at: stale }, now)).toBe("pending");
   });

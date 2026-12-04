@@ -107,7 +107,7 @@ export default function AdminPaymentsPage() {
           onClick={() => setTab("all")}
           className={`rounded-full px-3 py-1.5 text-sm ${tab === "all" ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-700"}`}
         >
-          Все
+          Успешные
         </button>
         <button
           type="button"

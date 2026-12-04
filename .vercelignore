@@ -32,6 +32,7 @@ out
 /modules/ui
 /plugins
 /scripts
+/.worktrees
 /services
 /supabase
 /.tmp_ocr
