@@ -7,7 +7,7 @@
 **Доступ после последнего урока:** 90 дней
 **Показ последнего урока:** 3 дня
 **Вебинарный пропуск после последнего урока:** 5 дней
-**Шапка писем:** https://vsdmphhczmcgfrvbwodp.supabase.co/storage/v1/object/public/email-assets/courses/creative-power/creative-power_email-245b258bc5cb.png
+**Шапка писем:** https://vsdmphhczmcgfrvbwodp.supabase.co/storage/v1/object/public/email-assets/courses/creative-power/creative-power_email-770a4e25394f.png
 **Размер шапки:** 600×254
 
 Исходная воронка: [Источник творческой силы (полностью), процесс 119568](https://sergei.zamkovoi.ru/pl/tasks/mission/process?id=119568). Сверка: 30 ноября 2026. Этап А, до авторской правки.

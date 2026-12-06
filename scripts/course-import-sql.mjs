@@ -5,11 +5,16 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {courseMarkdownHtml} from '../_legacy_web/app/api/_utils/courseSchedule.ts';
 import {courseEmailHeaderHtml,courseEmailImageHtml} from './courses-content.mjs';
-import {prepareCourseLessonEmailHtml} from '../_legacy_web/shared_core/courseLessonEmail.ts';
+import {COURSE_LESSON_URL_PLACEHOLDER,courseEmailButtonBlockHtml,courseLessonButtonMeta,prepareCourseLessonEmailHtml} from '../_legacy_web/shared_core/courseLessonEmail.ts';
 
 export const courseStableId=name=>{const b=createHash('sha256').update(name).digest().subarray(0,16);b[6]=(b[6]&15)|80;b[8]=(b[8]&63)|128;const h=b.toString('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;};
 const q=s=>`'${String(s).replaceAll("'","''")}'`;
 const INLINE_IMAGE_TEXT_SPACER='<p>&nbsp;</p>';
+const YOGA_36_BOOK_CTA={label:'Подробнее о книге',href:'https://zamkovoi.yoga/book',color:'#29516D'};
+function appendEmailButton(blocks,parts,blockId,{label,href,color}){
+ parts.push(courseEmailButtonBlockHtml(href,label,color));
+ blocks.push({id:blockId,type:'button',label,href,color,align:'center',marginTop:0,marginBottom:0});
+}
 export function generateCourseImportSql(course,{replaceEmails=false,replaceLessons=false}={}){
  if(course.kind==='intensive')throw new Error('Для ежедневного интенсива используйте scripts/intensive-import-sql.mjs');
  const landingUrl=course.landingUrl??'';
@@ -31,6 +36,8 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
   const fragments=emailFragments(markdown);
   const textFragments=fragments.filter(item=>item.type==='text');
   const buttonFragment=textFragments.find(item=>item.markdown.includes('Нажмите кнопку ниже'))??textFragments.at(-1);
+  const buttonIndex=fragments.indexOf(buttonFragment);
+  const deferButton=buttonIndex>=0&&fragments[buttonIndex+1]?.type==='image';
   let textCount=0;let imageCount=0;
   const blocks=[...(course.emailHeader?[course.emailHeader]:[])];
   const parts=[];
@@ -42,14 +49,23 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
     const size=localImageSize(fragment.src);
     const image={id:`${blockId}-image-${imageCount}`,type:'image',src:fragment.src,alt:fragment.alt,href:'',width:'100%',align:'center',marginTop:0,marginBottom:0,...(size?{naturalWidth:size.width,naturalHeight:size.height}:{})};
     blocks.push(image);parts.push(courseEmailImageHtml(image));
+    if(deferButton&&fragments[fi-1]===buttonFragment){
+     const meta=courseLessonButtonMeta(lessonId);
+     appendEmailButton(blocks,parts,`${blockId}-lesson-cta`,{label:meta.label,href:COURSE_LESSON_URL_PLACEHOLDER,color:meta.color});
+    }
+    if(course.slug==='yoga-36-steps'&&lessonId==='yoga-36-steps-01'&&fragment.alt==='Книга'){
+     appendEmailButton(blocks,parts,`${blockId}-book-cta`,YOGA_36_BOOK_CTA);
+    }
    }else{
     textCount+=1;
     let html=course.slug==='planet-love'||course.slug==='creative-power'?courseEmailMarkdownHtml(fragment.markdown):courseMarkdownHtml(fragment.markdown);
-    if((course.slug==='make-dream'&&lessonPosition>=3)||course.slug==='planet-love'||course.slug==='creative-power'){
+    const spaced=(course.slug==='make-dream'&&lessonPosition>=3)||['planet-love','creative-power','yoga-36-steps'].includes(course.slug);
+    const farewellAfterDeferredButton=deferButton&&fragments[fi-1]?.type==='image'&&fragments[fi-2]===buttonFragment;
+    if(spaced){
      if(fragments[fi+1]?.type==='image')html+=INLINE_IMAGE_TEXT_SPACER;
-     if(fragments[fi-1]?.type==='image')html=INLINE_IMAGE_TEXT_SPACER+html;
+     if(fragments[fi-1]?.type==='image'&&!farewellAfterDeferredButton)html=INLINE_IMAGE_TEXT_SPACER+html;
     }
-    if(lessonId&&fragment===buttonFragment)html=prepareCourseLessonEmailHtml(html,lessonId);
+    if(lessonId&&fragment===buttonFragment&&!deferButton)html=prepareCourseLessonEmailHtml(html,lessonId);
     blocks.push({id:textCount===1?blockId:`${blockId}-${textCount}`,type:'text',html,align:'left',fontFamily:'system',fontSize:'md',marginTop:0,marginBottom:0});
     parts.push(html);
    }
@@ -66,7 +82,7 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
  for(const [i,lesson] of course.lessons.entries()){
   if(typeof lesson.id!=='string'||!lesson.id.startsWith(course.slug+'-')||ids.has(lesson.id)||lesson.position!==i+1||!lesson.title||!Number.isInteger(lesson.gapDays)||lesson.gapDays<(i?1:0)||(!i&&lesson.gapDays!==0))throw new Error('Проверьте ID, порядок и интервалы уроков');
   ids.add(lesson.id);
-  if(!Array.isArray(lesson.blocks)||!lesson.blocks.length||lesson.blocks.some(b=>b.type==='text'?typeof b.markdown!=='string'||!b.markdown.trim():b.type!=='video'||!/^\d{5,15}$/.test(b.vimeoId)||(b.practiceId&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.practiceId))))throw new Error('Проверьте текстовые и видеоблоки');
+  if(!Array.isArray(lesson.blocks)||!lesson.blocks.length||lesson.blocks.some(b=>b.type==='text'?typeof b.markdown!=='string'||!b.markdown.length:b.type!=='video'||!/^\d{5,15}$/.test(b.vimeoId)||(b.practiceId&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.practiceId))))throw new Error('Проверьте текстовые и видеоблоки');
   const step=courseStableId(`course-mail:${lesson.id}`);letter(lesson.email,step,lesson.title,lesson.position,`${lesson.id}-text`,lesson.id,lesson.position);
   lines.push(`do $$begin if exists(select 1 from public.course_lessons where id=${q(lesson.id)} and course_slug<>${q(course.slug)}) then raise exception 'Lesson belongs to another course';end if;end$$;`);
   lines.push(`insert into public.course_lessons(id,course_slug,position,gap_days,title,blocks,email_step_id) values(${q(lesson.id)},${q(course.slug)},${lesson.position},${lesson.gapDays},${q(lesson.title)},${q(JSON.stringify(lesson.blocks))}::jsonb,'${step}') on conflict(id) ${replaceLessons?'do update set title=excluded.title,blocks=excluded.blocks,gap_days=excluded.gap_days':'do nothing'};`);

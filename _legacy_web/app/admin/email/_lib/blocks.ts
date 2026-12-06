@@ -1,6 +1,10 @@
 import { MARKETING_EMAIL_CONTENT_INNER_WIDTH_PX } from "../../../api/_utils/emailChrome";
 import { normalizeEmailBodyHtml } from "../../../api/_utils/emailTemplate";
 import { sanitizeEmailRichHtml } from "../../../api/_utils/emailRichHtml";
+import {
+  COURSE_LESSON_URL_PLACEHOLDER,
+  courseEmailButtonBlockHtml,
+} from "@shared/courseLessonEmail";
 import { emailImagePreviewSrc } from "./imagePreview";
 
 export { emailImagePreviewSrc } from "./imagePreview";
@@ -172,9 +176,18 @@ function blockToHtml(block: EmailBlock): string {
   }
 
   if (block.type === "button") {
+    const rawHref = (block.href || "#").trim();
+    const rawLabel = block.label || "Кнопка";
     const color = block.color || "#0f3d2e";
-    const label = escapeAttr(block.label || "Кнопка");
-    const href = escapeAttr(block.href || "#");
+    if (
+      rawHref === COURSE_LESSON_URL_PLACEHOLDER ||
+      block.id?.endsWith("-lesson-cta") ||
+      block.id?.endsWith("-book-cta")
+    ) {
+      return courseEmailButtonBlockHtml(rawHref, rawLabel, color);
+    }
+    const label = escapeAttr(rawLabel);
+    const href = escapeAttr(rawHref);
     return `<div style="${pad}">
   <a href="${href}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:600;">${label}</a>
 </div>`;

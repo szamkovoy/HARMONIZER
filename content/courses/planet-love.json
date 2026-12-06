@@ -10,7 +10,7 @@
   "emailHeader": {
     "id": "course-planet-love-header",
     "type": "image",
-    "src": "https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/planet-love/planet-love_email-c7abdf2b52eb.png",
+    "src": "https://vsdmphhczmcgfrvbwodp.supabase.co/storage/v1/object/public/email-assets/courses/planet-love/planet-love_email-73f1ca19bdb8.png",
     "alt": "Планета любви",
     "width": "100%",
     "align": "center",
@@ -19,7 +19,7 @@
     "naturalWidth": 600,
     "naturalHeight": 382
   },
-  "sourceHash": "5b2d264453dea7e0b2dc5c3e41a37277dc9d73f5c7b6c55eae07288af801db98",
+  "sourceHash": "263a881ee4f9fc0e0a9a589480bec377153e4f0e8597b12b3353f5a2fc9bae90",
   "lessons": [
     {
       "id": "planet-love-01",

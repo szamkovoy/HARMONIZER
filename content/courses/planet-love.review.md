@@ -6,7 +6,7 @@
 **Доступ после последнего урока:** 90 дней
 **Показ последнего урока:** 3 дня
 **Вебинарный пропуск после последнего урока:** 5 дней
-**Шапка писем:** https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/planet-love/planet-love_email-c7abdf2b52eb.png
+**Шапка писем:** https://vsdmphhczmcgfrvbwodp.supabase.co/storage/v1/object/public/email-assets/courses/planet-love/planet-love_email-73f1ca19bdb8.png
 **Размер шапки:** 600×382
 
 Исходная воронка: [Планета Любви, процесс 76024](https://sergei.zamkovoi.ru/pl/tasks/mission/process?id=76024). Сверка: 24 ноября 2026. Этап А, до авторской правки.

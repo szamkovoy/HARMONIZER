@@ -34,6 +34,26 @@ describe("blocksToHtml image dimensions", () => {
   });
 });
 
+describe("course lesson button in blocks", () => {
+  it("wraps the lesson CTA with blank lines and GetCourse button markup", () => {
+    const html = blocksToHtml([
+      {
+        id: "lesson-01-text-lesson-cta",
+        type: "button",
+        label: "Перейти к уроку",
+        href: "{{course_lesson_url}}",
+        color: "#0f65a3",
+        align: "center",
+        marginTop: 0,
+        marginBottom: 0,
+      },
+    ]);
+    expect(html).toMatch(/^<p><\/p><p style="text-align:center"><a href="\{\{course_lesson_url\}\}"/);
+    expect(html).toContain("Перейти к уроку");
+    expect(html).toMatch(/<\/a><\/p><p><\/p>$/);
+  });
+});
+
 describe('course email spacing through editing and saving',()=>{
  it.each(['<p></p>','<p><br></p>','<p>&nbsp;</p>'])('renders empty paragraphs %s in the editor and survives repeated saves',empty=>{
   const authored=`<p>Здравствуйте, {{name}}!</p>${empty}${empty}<p>Текст<br>Подпись</p>`;

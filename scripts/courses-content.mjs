@@ -72,7 +72,12 @@ export function parseCourseReview(rawSource){
   const text=clean(rawLesson.replace(/^\*\*Название страницы:\*\* .+\n?/m,''));
   const blocks=[];let previous=0;
   for(const m of text.matchAll(/^\*\*(?:Второе видео|Видео):\*\*[^\n]*https:\/\/player\.vimeo\.com\/video\/(\d+)[^\n]*$/gm)){
-   const paragraph=text.slice(previous,m.index).replace(/\s+$/,'');if(paragraph.trim())blocks.push({type:'text',markdown:paragraph});
+   const slice=text.slice(previous,m.index);const hadGapBeforeVideo=/\n\s*\n\s*$/.test(slice);const paragraph=slice.replace(/\s+$/,'');
+   if(paragraph.trim()){
+    let markdown=paragraph;
+    if(hadGapBeforeVideo&&!markdown.endsWith('\n\n'))markdown+='\n\n';
+    blocks.push({type:'text',markdown});
+   }else if(blocks.at(-1)?.type==='video')blocks.push({type:'text',markdown:'\n\n'});
    const practiceId=m[0].match(/practiceId=([0-9a-f-]{36})/i)?.[1];
    if(m[0].includes('practiceId=')&&!practiceId)throw new Error(`Проверьте practiceId в материале ${number}`);
    blocks.push({type:'video',vimeoId:m[1],...(practiceId?{practiceId}:{})});previous=m.index+m[0].length;

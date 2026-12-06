@@ -59,5 +59,20 @@ describe('Russian lesson email link',()=>{
   expect(wisdom).toContain('>Урок 4</a>');expect(wisdom).toContain('background:#156abf');
   const holiness=personalizeCourseLessonEmail('<p>Текст</p>','grant-1','month-holiness-02');
   expect(holiness).toContain('>Урок 2</a>');expect(holiness).toContain('background:#bf56a5');
+  const yoga36=personalizeCourseLessonEmail('<p>Текст</p>','grant-1','yoga-36-steps-12');
+  expect(yoga36).toContain('>Перейти к уроку</a>');expect(yoga36).toContain('background:#0f65a3');
+ });
+ it('keeps both a custom button and a deferred lesson button when the lesson placeholder is already in HTML',()=>{
+  const book='<p style="text-align:center"><a href="https://zamkovoi.yoga/book" style="display:inline-block;background:#111;color:#fff;padding:12px 22px;">Подробнее о книге</a></p>';
+  const lesson=courseLessonButtonHtml(COURSE_LESSON_URL_PLACEHOLDER,'yoga-36-steps-01');
+  const html='<p>Приглашение.</p>'+book+'<p></p>'+lesson+'<p>Финал.</p>';
+  const prepared=prepareCourseLessonEmailHtml(html,'yoga-36-steps-01');
+  expect(prepared).toContain('https://zamkovoi.yoga/book');
+  expect(prepared).toContain(COURSE_LESSON_URL_PLACEHOLDER);
+  expect(prepared.match(/Подробнее о книге/g)).toHaveLength(1);
+  expect(prepared.match(/\{\{course_lesson_url\}\}/g)).toHaveLength(1);
+  const sent=personalizeCourseLessonEmail(html,'grant-1','yoga-36-steps-01');
+  expect(sent).toContain('https://zamkovoi.yoga/book');
+  expect(sent).toContain('lesson=yoga-36-steps-01');
  });
 });

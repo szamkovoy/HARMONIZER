@@ -7,6 +7,38 @@ depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
 
+## 2026-12-06 — Шапка писем planet-love
+
+Светлый логотип 600×382 заменяет прежнюю тёмную шапку во всех 19 письмах: `planet-love_email-73f1ca19bdb8.png`, миграция `20261206220000`. Локальная копия: `content/courses/assets/planet-love-email.png`. Тексты и фотографии внутри писем не менялись.
+
+## 2026-12-06 — Шапка писем creative-power
+
+Авторский логотип 600×254 заменяет прежнюю шапку во всех 38 письмах: `creative-power_email-770a4e25394f.png`, миграция `20261206210000`. Локальная копия: `content/courses/assets/creative-power/creative-power-email.png`.
+
+## 2026-12-06 — Шапка писем yoga-36-steps
+
+Новый логотип 600×355 (`yoga-36-steps_email-0425b438df5c.png` на email CDN); все 36 писем — `20261206200000` (CDN URL). Локальная копия: `content/courses/assets/yoga-36-steps/yoga36-email-header.png`.
+
+## 2026-12-06 — Отступы вокруг CTA и кнопка книги (шаг 1)
+
+`courseEmailButtonBlockHtml` + рендер `*-lesson-cta` / `*-book-cta` в `blocksToHtml` сохраняют `<p></p>` вокруг GetCourse-кнопки. Импорт yoga-36-steps: «Подробнее о книге» под фото книги (`YOGA_36_BOOK_CTA`); миграция `20261206180000`.
+
+## 2026-12-06 — Кнопка урока в blocks_i18n (deferred CTA)
+
+При разметке «приглашение → фото урока» `course-import-sql.mjs` раньше записывал кнопку «Перейти к уроку» только в `html_body`; `blocks_i18n` оставался без неё, и после сохранения письма в админке превью/`html_body` из блоков теряли CTA (вторая кнопка в редакторе не ломает отправку). Импорт добавляет `button`-блок `*-lesson-cta`; миграция `20261206170000` пересобирает письма yoga-36-steps (`--replace-emails`).
+
+## 2026-12-06 — Отступы вокруг видео в уроках yoga-36-steps
+
+`courses-content.mjs` при нарезке по строкам `**Видео:**` сохраняет пустую строку в markdown до и после ролика (`\n\n` в соседних text-блоках; между двумя роликами — отдельный text-блок `\n\n`). Блоки уроков обновлены миграцией `20261206160000_yoga_36_steps_lesson_video_spacing.sql` (`--replace-lessons`).
+
+## 2026-12-06 — Импорт «36 шагов йоги»
+
+Утверждённый `content/courses/yoga-36-steps.review.md` → JSON → `20261206150000_yoga_36_steps_content.sql`: 36 уроков, 36 писем, интервалы 0 + 1×35, лендинг yoga36, воронка GC 199196. Inline-фото писем зеркалированы в `email-assets` (`scripts/yoga-36-steps-mirror-letter-images.mjs`). Тест `62e023e4-a61c-4609-bd84-359409a4d6d5` только prepared; deploy Vercel prod для кнопок писем.
+
+## 2026-12-06 — PDF и HTML в файлах урока
+
+`story-media` принимает `application/pdf` и `text/html` (миграция `20261206040000`), тем же публичным путём, что MP3 и Word. Если в письме приглашение стоит сразу перед снимком, кнопка собирается под снимком.
+
 ## 2026-11-30 — Импорт «Источник творческой силы»
 
 `creative-power` импортирован из утверждённого MD (`content/courses/creative-power.review.md`) миграциями `20261130143000` + `20261130160000`: 38 уроков, 38 писем, 35 Vimeo, три текстовых урока без видео. Интервалы 1 день; перед финальным бонусом — 3 дня. Ассеты: шапка и картинки писем в `email-assets`, MP3/DOCX/JPEG уроков в `story-media` (лимит upload 50 MB → MP3 в CDN — 192 kbps delivery). Тест `be8b5604-3876-460f-81d4-dd180b5206d3` только prepared.

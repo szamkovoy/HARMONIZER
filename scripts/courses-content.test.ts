@@ -23,7 +23,7 @@ describe('another practicum with an independent completion letter',()=>{
   const c=parseCourseReview(source);
   expect(c.slug).toBe('fixture-completion');expect(c.lessons).toHaveLength(7);expect(c.completionEmail?.subject).toBe('Практикум завершён');
   expect(c.lessons.map(l=>l.gapDays)).toEqual([0,2,7,3,4,3,4]);
-  expect(c.lessons[3].blocks).toEqual([{type:'text',markdown:'Текст до видео 4.'},{type:'video',vimeoId:'12345004',practiceId:'00000000-0000-4000-8000-000000000099'},{type:'text',markdown:'Текст после видео 4.'}]);
+  expect(c.lessons[3].blocks).toEqual([{type:'text',markdown:'Текст до видео 4.\n\n'},{type:'video',vimeoId:'12345004',practiceId:'00000000-0000-4000-8000-000000000099'},{type:'text',markdown:'\n\nТекст после видео 4.'}]);
   expect(c.completionEmail?.markdown).not.toContain('Источники');expect(c.completionEmail?.markdown).not.toContain('Урок ждёт');
   expect(JSON.stringify(c)).not.toContain('month-health');expect(JSON.stringify(c)).not.toContain('1149520174');
  });
@@ -51,6 +51,26 @@ describe('letter images',()=>{
   expect(sql).toContain('email-assets/courses/fixture-image/letter.jpg');
   expect(sql.indexOf('До картинки')).toBeLessThan(sql.indexOf(src));
   expect(sql.indexOf(src)).toBeLessThan(sql.indexOf('После картинки'));
+ });
+ it('places the lesson button under the picture when the invitation comes first',()=>{
+  const src='https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/fixture-image/letter.jpg';
+  const course={version:1,slug:'fixture-image',kind:'course',title:'Картинка',landingUrl:'',accessDays:90,dayCardExtraDays:3,webinarExtraDays:5,sourceHash:'b'.repeat(64),lessons:[{id:'fixture-image-01',position:1,gapDays:0,title:'День 1',blocks:[{type:'text',markdown:'Текст урока'}],email:{subject:'Тема',markdown:`Здравствуйте\n\nНажмите кнопку ниже, чтобы открыть первый урок в браузере, или посмотрите его в Гармонизаторе на вкладке «День».\n\n![урок](${src})\n\nДо встречи`}}]};
+  const sql=generateCourseImportSql(course);
+  const picture=sql.indexOf(src);
+  const button=sql.indexOf('{{course_lesson_url}}');
+  const farewell=sql.indexOf('До встречи');
+  expect(picture).toBeGreaterThan(-1);expect(button).toBeGreaterThan(picture);expect(farewell).toBeGreaterThan(button);
+  expect(sql).toContain('"type":"button"');expect(sql).toContain('"id":"fixture-image-01-text-lesson-cta"');
+  expect(sql).toContain('<p></p><p style="text-align:center"><a href="{{course_lesson_url}}"');
+ });
+ it('adds the book CTA under the book photo in yoga-36-steps lesson 1',()=>{
+  const book='https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/yoga-36-steps/book.jpg';
+  const lesson='https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/yoga-36-steps/lesson.jpg';
+  const course={version:1,slug:'yoga-36-steps',kind:'course',title:'36',landingUrl:'https://zamkovoi.yoga/yoga36',accessDays:90,dayCardExtraDays:3,webinarExtraDays:5,sourceHash:'d'.repeat(64),emailHeader:{type:'image',src:'https://harmonizer.zamkovoi.yoga/email-cdn/email-assets/courses/yoga-36-steps/h.png',alt:'h'},lessons:[{id:'yoga-36-steps-01',position:1,gapDays:0,title:'Шаг 1',blocks:[{type:'text',markdown:'Урок'}],email:{subject:'Тема',markdown:`Текст\n\n![Книга](${book})\n\nРаздел\n\nНажмите кнопку ниже, чтобы открыть первый урок в браузере, или посмотрите его в Гармонизаторе на вкладке «День».\n\n![урок](${lesson})\n\nПока`}}]};
+  const sql=generateCourseImportSql(course);
+  expect(sql).toContain('"id":"yoga-36-steps-01-text-book-cta"');
+  expect(sql).toContain('Подробнее о книге');expect(sql).toContain('https://zamkovoi.yoga/book');
+  expect(sql.indexOf('book-cta')).toBeLessThan(sql.indexOf('lesson-cta'));
  });
 });
 
