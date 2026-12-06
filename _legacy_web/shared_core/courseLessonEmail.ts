@@ -25,6 +25,7 @@ const LESSON_BUTTONS:Record<string,readonly [string,string]>={
  'planet-love-01':['Перейти к уроку','#199c68'],'planet-love-02':['Перейти к уроку','#199c68'],'planet-love-03':['Перейти к уроку','#199c68'],'planet-love-04':['Перейти к уроку','#199c68'],'planet-love-05':['Перейти к уроку','#199c68'],'planet-love-06':['Перейти к уроку','#199c68'],'planet-love-07':['Перейти к уроку','#199c68'],'planet-love-08':['Перейти к уроку','#199c68'],'planet-love-09':['Перейти к уроку','#199c68'],'planet-love-10':['Перейти к уроку','#199c68'],'planet-love-11':['Перейти к уроку','#199c68'],'planet-love-12':['Перейти к уроку','#199c68'],'planet-love-13':['Перейти к уроку','#199c68'],'planet-love-14':['Перейти к уроку','#199c68'],'planet-love-15':['Перейти к уроку','#199c68'],'planet-love-16':['Перейти к уроку','#199c68'],'planet-love-17':['Перейти к уроку','#199c68'],'planet-love-18':['Перейти к уроку','#199c68'], 'planet-love-19':['Перейти к практике...','#199c68'],
 };
 for(let step=1;step<=36;step++)LESSON_BUTTONS[`yoga-36-steps-${String(step).padStart(2,'0')}`]=['Перейти к уроку','#0f65a3'];
+for(let step=1;step<=33;step++)LESSON_BUTTONS[`soul-path-${String(step).padStart(2,'0')}`]=[step===32?'Посмотреть эпилог':'Перейти к уроку','#DC403B'];
 const DEFAULT_BUTTON:readonly [string,string]=['Открыть урок','#569c19'];
 function buttonOf(lessonId?:string):readonly [string,string] {
  const found=lessonId?LESSON_BUTTONS[lessonId]:undefined;
@@ -49,7 +50,7 @@ export function courseEmailButtonBlockHtml(href:string,label:string,color:string
 }
 const DAY_QUOTE='(?:[«»„“"]|&quot;|&#34;|&laquo;|&raquo;)';
 const OLD_DAY_INVITATION=new RegExp('(?:Первый |Третий )?(?:[Уу]рок(?: \\d+)?|Видео|Данная практика) (?:уже )?(?:ждёт вас|ожидает вас|доступен (?:вам|Вам))(?: в Гармонизаторе[^<.!?]*'+DAY_QUOTE+'День'+DAY_QUOTE+'| во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора)|Он уже доступен вам во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора| - который уже доступен Вам во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора| Этот урок уже доступен во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора\\.');
-const CALL_TO_ACTION=new RegExp('Нажмите кнопку ниже, чтобы открыть [\\s\\S]+?вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+'\\.');
+const CALL_TO_ACTION=new RegExp('Нажмите кнопку(?: ниже, чтобы открыть|, чтобы) [\\s\\S]+?вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+'\\.');
 const EDITOR_BLANK_SPACER='<p style="margin:0;padding:0;line-height:1.55;height:1.55em;font-size:16px !important;font-family:Arial,Helvetica,sans-serif;">&nbsp;</p>';
 function leadingBlankParagraphLength(html:string):number {
   const match=/^<p\b[^>]*>\s*(?:<br\s*\/?>|&nbsp;|\u00a0|\s)*<\/p>/i.exec(html);

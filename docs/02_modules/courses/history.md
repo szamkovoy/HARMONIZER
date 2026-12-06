@@ -2,10 +2,18 @@
 id: 02_modules/courses/history
 title: Courses History
 version: 1.2
-updated: 2026-11-24
+updated: 2026-12-07
 depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
+
+## 2026-12-07 — Пустая строка под видео урока 31 «Путь души»
+
+В `soul-path-31` текст после ролика начинался сразу с «Задание». Миграция `20261207020000` добавляет перед ним одну пустую строку, как у остальных уроков. Остальной текст урока не менялся.
+
+## 2026-12-07 — Импорт «Путь души»
+
+Курс `soul-path`: 33 урока и 33 письма из авторской программы, миграция `20261207010000`. Интервалы `0`, затем `1×31`, перед уроком 33 — 3 дня. Шапка и снимки писем в `email-assets`, главы Гиты уроков 11–28 в `story-media`. Кнопки `#DC403B`: «Перейти к уроку», эпилог — «Посмотреть эпилог». Тест `d42aee45-b7d9-45ea-9993-29406e6e7e76` для sergei@zamkovoi.yoga только prepared.
 
 ## 2026-12-06 — Шапка писем planet-love
 

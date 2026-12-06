@@ -2,7 +2,7 @@
 id: 02_modules/courses/spec
 title: Courses
 version: 1.2
-updated: 2026-11-24
+updated: 2026-12-07
 depends_on: [02_modules/profile/spec, 02_modules/marketing_email/spec, 02_modules/practices/spec, 02_modules/infra/spec, 02_modules/i18n/spec, 02_modules/admin_panel/spec]
 code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, modules/courses/CourseCards.tsx, "app/course/[id].tsx", _legacy_web/shared_core/courses.ts, _legacy_web/app/api/_utils/courseService.ts, _legacy_web/app/api/_utils/courseSchedule.ts, _legacy_web/app/api/_utils/courseMailRunner.ts, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
@@ -176,6 +176,10 @@ API starter по умолчанию использует content; CLI `scripts/c
 ## «36 шагов йоги» — импорт 06.12.2026
 
 Курс `yoga-36-steps` (`kind=course`) импортирован 06.12.2026 из утверждённого Сергеем `content/courses/yoga-36-steps.{review.md,json}`; воронка GetCourse 199196. Применена миграция `20261206150000_yoga_36_steps_content.sql` через Supabase CLI; dry-run показал только её. 36 уроков, 36 парных писем (завершающего письма без урока нет). Интервалы: `0`, затем `1×35`; последняя выдача D35. Первый урок и письмо сразу; без минутных пауз GetCourse. Правила курса в начале письма урока 1 (отдельного «вводного» письма нет). Доступ 90 дней после последнего урока, показ 3 дня, вебинар +5 дней. Лендинг `https://zamkovoi.yoga/yoga36`. Шапка PNG 600×524 на email CDN `email-assets/courses/yoga-36-steps/yoga-36-steps_email-59d6bf4f3c86.png`, align=center. Inline-снимки писем (37 файлов, включая «Книга» в письме 1) зеркалированы в `email-assets/courses/yoga-36-steps/letter-lesson-…` скриптом `yoga-36-steps-mirror-letter-images.mjs`. PDF йога-сутр, HTML Гиты и JPEG репродукции урока 22 — `story-media/courses/yoga-36-steps/`. Кнопки писем: «Перейти к уроку», `#0f65a3` (`LESSON_BUTTONS` + deferred button под снимком, как planet-love/creative-power). Тест `62e023e4-a61c-4609-bd84-359409a4d6d5` для sergei@zamkovoi.yoga / Europe/Moscow только prepared: 36 уроков в цепочке, 0 отправок. Production deploy Vercel выполнен для `courseLessonEmail.ts` и импорта. Мобильный код не менялся, билд не нужен. Запуск content-теста — отдельное «запускай»; commit/push не выполнялись.
+
+## «Путь души» — импорт 07.12.2026
+
+Курс `soul-path` (`kind=course`) импортирован 07.12.2026 из отредактированной Сергеем программы `content/courses/soul-path.{review.md,json}`; воронка GetCourse 92591. Применена только `20261207010000_soul_path_content.sql`; dry-run показал одну эту миграцию. 33 урока, 33 парных письма (завершающего письма без урока нет), 39 Vimeo. Интервалы: `0`, затем `1×31`, перед уроком 33 — `3` дня; последняя выдача D34 при покупке до 18:00. Первый урок и письмо сразу; минутная пауза GetCourse не перенесена. Доступ 90 дней после последнего урока, показ 3 дня, вебинар +5 дней. Лендинг пустой. Шапка PNG 600×328 — `email-assets/courses/soul-path/soul-path_email-4a7ab279b650.png`, align=center. Снимки писем — прямой публичный Storage `email-assets/courses/soul-path/letter-lesson-…`. Главы Бхагавад-гиты уроков 11–28 — `story-media/courses/soul-path/bhagavad-gita-01.html` … `18.html`; хранилище отдаёт HTML как `text/plain`, как и у «36 шагов йоги». Кнопки: «Перейти к уроку», у эпилога «Посмотреть эпилог», `#DC403B`; подпись уже в HTML письма. Тест `d42aee45-b7d9-45ea-9993-29406e6e7e76` для sergei@zamkovoi.yoga / Europe/Moscow только prepared: 33 урока в цепочке, 0 отправок, schedule пуст. Мобильный код не менялся, билд не нужен. Запуск content-теста — отдельное «запускай».
 
 ### Завершение проверки практикумов, 18.11.2026
 

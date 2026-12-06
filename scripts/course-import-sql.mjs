@@ -59,7 +59,7 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
    }else{
     textCount+=1;
     let html=course.slug==='planet-love'||course.slug==='creative-power'?courseEmailMarkdownHtml(fragment.markdown):courseMarkdownHtml(fragment.markdown);
-    const spaced=(course.slug==='make-dream'&&lessonPosition>=3)||['planet-love','creative-power','yoga-36-steps'].includes(course.slug);
+    const spaced=(course.slug==='make-dream'&&lessonPosition>=3)||['planet-love','creative-power','yoga-36-steps','soul-path'].includes(course.slug);
     const farewellAfterDeferredButton=deferButton&&fragments[fi-1]?.type==='image'&&fragments[fi-2]===buttonFragment;
     if(spaced){
      if(fragments[fi+1]?.type==='image')html+=INLINE_IMAGE_TEXT_SPACER;

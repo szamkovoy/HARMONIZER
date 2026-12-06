@@ -1,14 +1,16 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.148
-updated: 2026-12-06
+version: 3.149
+updated: 2026-12-07
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-07 — `soul-path`: пустая строка под видео урока 31. Миграция `20261207020000`. `courses/history.md`.
+- 2026-12-07 — Импорт курса `soul-path` («Путь души»): 33 урока, 33 письма. Миграция `20261207010000`. `courses/spec.md`, `courses/history.md`.
 - 2026-12-06 — planet-love: шапка всех 19 писем → светлый логотип 600×382; `20261206220000`.
 - 2026-12-06 — creative-power: шапка всех 38 писем → авторский логотип 600×254; `20261206210000`.
 - 2026-12-06 — yoga-36-steps: шапка всех 36 писем → логотип 600×355; `20261206200000`.

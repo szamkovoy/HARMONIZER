@@ -30,6 +30,16 @@ describe('Russian lesson email link',()=>{
   expect(result.match(/\{\{course_lesson_url\}\}/g)).toHaveLength(1);
   expect(prepareCourseLessonEmailHtml(result)).toBe(result);
  });
+ it('puts the button under the first-letter invitation that already names the Day tab',()=>{
+  const html=courseMarkdownHtml('А сейчас перейдите к первому уроку данного курса. Нажмите кнопку, чтобы его посмотреть, или посмотрите его в Гармонизаторе на вкладке «День».\n\nЖелаю Вам плодотворного прохождения курса!\nСергей Замковой');
+  const result=prepareCourseLessonEmailHtml(html,'soul-path-01');
+  const button=courseLessonButtonHtml(COURSE_LESSON_URL_PLACEHOLDER,'soul-path-01');
+  expect(result).toContain('Нажмите кнопку, чтобы его посмотреть');
+  expect(result).toContain('«День».</p><p></p>'+button+'<p></p>');
+  expect(result).toContain('<p>Желаю Вам плодотворного прохождения курса!<br>Сергей Замковой</p>');
+  expect(result).toContain('>Перейти к уроку</a>');
+  expect(result).toContain('background:#DC403B');
+ });
  it('adds one blank line above and below the button when the letter has neither',()=>{
   const html='<p>Нажмите кнопку ниже, чтобы открыть второй урок в браузере, или посмотрите его в Гармонизаторе на вкладке «День».</p><p>Здоровья!</p>';
   const result=prepareCourseLessonEmailHtml(html);
