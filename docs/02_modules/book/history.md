@@ -2,12 +2,14 @@
 id: 02_modules/book/history
 title: Book History
 version: 1.3
-updated: 2026-11-14
+updated: 2026-12-09
 depends_on: [02_modules/book/spec]
 code_refs: [modules/book/index.ts, docs/04_workspace/book_reader_plan.md]
 ---
 
 ## Decision Log
+
+- **2026-12-09 (английское название):** В приложении и в манифесте ридера английское имя книги — «Yoga - The Art Of Changes». Русское имя и остальные локали не менялись.
 
 - **2026-11-14 (письмо, если оплата книги из кабинета не прошла):** Через 30 минут–24 часа после отказа уходит письмо со своей темой и текстом. Кнопка открывает `/pay/failed`. Покупка книги с виджета это письмо не получает.
 

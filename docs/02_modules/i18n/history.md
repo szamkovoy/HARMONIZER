@@ -2,7 +2,7 @@
 id: 02_modules/i18n/history
 title: i18n History
 version: 1.26
-updated: 2026-11-19
+updated: 2026-12-09
 depends_on: [02_modules/i18n/spec, 04_workspace/i18n_architecture]
 code_refs:
   [
@@ -15,6 +15,11 @@ code_refs:
     scripts/i18n-sync.mjs,
   ]
 ---
+
+## 2026-12-09 — Английское название книги
+
+В `en.json` имя книги в карточке профиля, в онбординге и в благодарности за покупку — «Yoga - The Art Of Changes». Русский источник и остальные локали не менялись.
+
 
 ## 2026-11-19 — Локализация интенсивов
 

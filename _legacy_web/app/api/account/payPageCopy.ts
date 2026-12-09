@@ -183,7 +183,7 @@ const COPY: Record<AppContentLocale, PayPageCopy> = {
     paidForLine: "You were paying for: {product}",
     productTier: "“{tier}” plan",
     productWebinar: "Webinar participation",
-    productBook: "Book «Yoga: The Art of Change»",
+    productBook: "Book «Yoga - The Art Of Changes»",
     widgetFailedSubject: "Your payment did not go through",
     widgetFailedBody:
       "Hello!\n\nYour payment did not go through — this happens when the bank does not confirm the transaction. You have not been charged. Use the button below to return to the page and pay again or choose another payment method.",

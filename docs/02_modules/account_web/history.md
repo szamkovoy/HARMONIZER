@@ -2,8 +2,13 @@
 id: 02_modules/account_web/history
 title: Account Web History
 version: 1.52
-updated: 2026-11-21
+updated: 2026-12-09
 ---
+
+## 2026-12-09 — Английское название книги
+
+В кабинете и на странице оплаты английское имя книги — «Yoga - The Art Of Changes». Остальные языки кабинета не менялись.
+
 
 ## 2026-12-04 — Консультации
 

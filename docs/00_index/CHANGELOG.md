@@ -2,13 +2,14 @@
 id: 00_index/CHANGELOG
 title: Documentation Changelog
 version: 3.149
-updated: 2026-12-07
+updated: 2026-12-09
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-09 — Английское название книги: «Yoga - The Art Of Changes» в приложении, кабинете и на странице оплаты. `book/history.md`, `account_web/history.md`, `i18n/history.md`.
 - 2026-12-07 — `soul-path`: пустая строка под видео урока 31. Миграция `20261207020000`. `courses/history.md`.
 - 2026-12-07 — Импорт курса `soul-path` («Путь души»): 33 урока, 33 письма. Миграция `20261207010000`. `courses/spec.md`, `courses/history.md`.
 - 2026-12-06 — planet-love: шапка всех 19 писем → светлый логотип 600×382; `20261206220000`.

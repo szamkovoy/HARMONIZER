@@ -160,7 +160,7 @@ const SOURCES = {
   en: {
     docx: "Book_En.docx",
     cover: "cover_En.jpg",
-    title: "Yoga — the Way of Wisdom",
+    title: "Yoga - The Art Of Changes",
     author: "Sergei Zamkovoi",
     lang: "en",
   },

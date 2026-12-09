@@ -6,7 +6,7 @@ const BOOK_LOCALES = new Set(["ru", "en", "de", "fr", "it", "es", "pt", "nl"]);
 
 const BOOK_TITLES: Record<string, string> = {
   ru: "Йога — путь волшебника",
-  en: "Yoga — the Way of Wisdom",
+  en: "Yoga - The Art Of Changes",
   de: "Yoga — der Weg der Weisheit",
   fr: "Yoga — la voie de la sagesse",
   it: "Yoga — la via della saggezza",
