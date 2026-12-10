@@ -11,6 +11,7 @@ import {
   LavaInvoiceError,
   nextPeriodEnd,
 } from "../../../account/lava";
+import { emailHasActiveBook } from "../../../account/bookOwnership";
 import { userIdFromContact } from "../../../account/widgetFulfillment";
 import { createYookassaPayment } from "../../../account/yookassa";
 import { TIER_ORDER } from "../../../../../modules/access/core/tiers";
@@ -119,6 +120,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const existingUserId = await userIdFromContact(db, email);
     mark("contact");
     const isSubscription = catalog.product_kind === "subscription";
+    if (
+      catalog.tier === "book" &&
+      catalog.product_kind === "one_time" &&
+      (await emailHasActiveBook(db, email, existingUserId))
+    ) {
+      return widgetJson({ error: "already_active" }, { status: 409 });
+    }
     if (isSubscription && existingUserId) {
       const { data: active, error: activeErr } = await db
         .from("payment_contracts")

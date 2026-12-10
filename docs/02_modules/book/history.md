@@ -2,12 +2,14 @@
 id: 02_modules/book/history
 title: Book History
 version: 1.3
-updated: 2026-12-09
+updated: 2026-12-10
 depends_on: [02_modules/book/spec]
 code_refs: [modules/book/index.ts, docs/04_workspace/book_reader_plan.md]
 ---
 
 ## Decision Log
+
+- **2026-12-10 (виджет книги на лендинге):** Оплата с виджета «Книга» создаёт active `payment_contracts` `tier=book` на аккаунте с тем же email (существующий или новый подтверждённый). Карточка в Профиле читает тот же ownership. Повторная оплата с этого email на виджете не стартует.
 
 - **2026-12-09 (английское название):** В приложении и в манифесте ридера английское имя книги — «Yoga - The Art Of Changes». Русское имя и остальные локали не менялись.
 

@@ -1,8 +1,8 @@
 ---
 id: 02_modules/book/dependencies
 title: Book Dependencies
-version: 2.1
-updated: 2026-10-09
+version: 2.2
+updated: 2026-12-10
 depends_on: [02_modules/book/spec]
 code_refs:
   [
@@ -22,7 +22,7 @@ code_refs:
 - **`i18n`** — `book.*`, `gate.body.book`.
 - **`ui/theme`** — light/dark ридера.
 - **`auth`** — JWT для purchases/book, manifest, progress; `user.id` для local progress keys.
-- **`account_web`** — покупка `tier=book` в кабинете; `GET /api/account/purchases/book` / shared `bookOwnership.ts`; флаг подтверждённой покупки в `accountFlagsStore` (`bookOwned.<userId>`).
+- **`account_web`** — покупка `tier=book` в кабинете и виджетом лендинга (после оплаты контракт вешается на аккаунт с тем же email); `GET /api/account/purchases/book` / shared `bookOwnership.ts`; флаг подтверждённой покупки в `accountFlagsStore` (`bookOwned.<userId>`).
 - **`infra`** — Vercel env CDN; Supabase `book_reading_progress`; HTTPS на zamkovoi.yoga.
 - **EPUB pipeline** — `scripts/book-build-epub.mjs` + `Book/*.docx` / `cover_*.jpg`.
 
