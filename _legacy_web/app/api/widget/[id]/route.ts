@@ -54,6 +54,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       paymentMode: widget.config.paymentMode,
       requireName: widget.config.requireName,
       elements: widget.config.elements,
+      questionElements: widget.config.questionElements,
       style: widget.config.style,
       kind: widget.catalog?.product_kind ?? "one_time",
       prices: {

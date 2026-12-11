@@ -44,16 +44,16 @@ Landing payment widgets no longer depend on the proxy for the script itself. Fil
 - `proxy.php` — the same `deploy/reg-ru-harmonizer-proxy.php` (auto-detects the `/hz` prefix).
 - `.htaccess` — `deploy/hz/.htaccess`; routes `/hz/api/*` to `proxy.php`, never touches the WordPress site.
 
-Embed code on landing pages:
+Copy the current embed from the widget editor. Example for a payment-only widget:
 
 ```html
-<script src="https://zamkovoi.yoga/hz/widget.js" data-id="WIDGET_ID" data-lang="ru" data-api="https://zamkovoi.yoga/hz" async></script>
+<script src="https://zamkovoi.yoga/hz/widget.js?v=2026120502" data-id="WIDGET_ID" data-lang="ru" data-api="https://zamkovoi.yoga/hz" async></script>
 ```
 
 The client retries, in order: `data-api` → Supabase Edge Function `hz-proxy` (`<project-ref>.supabase.co/functions/v1/hz-proxy`, `/api/widget/*` and the consultation intake POST/OPTIONS routes) → direct `harmonizer-ten.vercel.app`. When nothing answers it shows a localized "form did not load" plate and keeps retrying every 20 s. Old embeds pointing at `harmonizer.zamkovoi.yoga/widget.js` keep working and already receive the improved script (deployed 2026-11-17).
 
 
-The consultation widget requires the current `widget.js` and an updated `hz-proxy`. Check the landing, signed Storage upload and audio playback from iOS Safari and Android Chrome after updating the web app and hosting copies. The five-minute Supabase job `consultations_due_every_five_minutes` calls Vercel directly with the existing Vault secret. Set `PAYMENT_ALERT_EMAIL` to the payment-notification recipient. Validate checkout return, one notification per confirmed payment and recipient links with test payments before adding the new embed to the live landing.
+The consultation widget requires the current `widget.js` and an updated `hz-proxy`. After updating the file on REG.RU, replace the consultation embed on the landing with the code copied from the editor. Its `?v=` query refreshes the browser's script cache, and `data-flow="consultation"` lets the script reject a stale payment-only configuration. Check the landing, signed Storage upload and audio playback from iOS Safari and Android Chrome after updating the web app and hosting copies. The five-minute Supabase job `consultations_due_every_five_minutes` calls Vercel directly with the existing Vault secret. Set `PAYMENT_ALERT_EMAIL` to the payment-notification recipient. Validate checkout return, one notification per confirmed payment and recipient links with test payments before adding the new embed to the live landing.
 
 **Updating the hosting files after a change.** The shared-hosting server cannot fetch `*.vercel.app` directly (RKN) and the panel's "upload by URL" creates broken symlinks. Use the one-shot helper instead: upload `deploy/hz/update-from-vercel.php` into `/www/zamkovoi.yoga/hz/`, open `https://zamkovoi.yoga/hz/update-from-vercel.php` (add `?subdomain=1` to also refresh the subdomain `index.php`, a dated backup is kept), verify the sizes it prints, then delete the helper from the hosting. Everything it fetches is served from `_legacy_web/public/` (`widget.js`, `hz-hosting/proxy.php`, `hz-hosting/htaccess`), so deploy to Vercel first. Deployed state on 2026-11-17: `/hz` holds widget.js 25 552 B, proxy.php 11 662 B, .htaccess 413 B (all byte-identical to the repo); the subdomain runs the new proxy with `index.backup-20261117.php` next to it; widget-config cache verified live→fresh.
 
@@ -70,6 +70,13 @@ Since 2026-10-07 the proxy forwards the visitor address as `X-Harmonizer-Client-
 Rollback: in the Vercel project add `harmonizer.zamkovoi.yoga` again and wait until it has a certificate, then restore CNAME `harmonizer` → `30e747ace3367cc1.vercel-dns-017.com.` and delete the A/AAAA. Until that certificate exists, do not switch DNS back.
 
 Store builds wait until a phone in Russia opens `https://harmonizer.zamkovoi.yoga/admin/login` in a few seconds without VPN. Some resolvers keep the old CNAME for up to an hour after the switch (TTL was 3600). The origin string in EAS is already `https://harmonizer.zamkovoi.yoga`.
+
+## Vercel production workflow
+
+1. Before taking over from another chat, run `git status --short --branch` and `git worktree list`, then check the intended diff and recent commits. Inspect an earlier checkout directly if it was created as a separate clone, as with `.worktrees/consultations`. Each worktree has its own uncommitted changes. A chat transition does not move changes between worktrees. Commit the intended changes before a handoff or a release.
+2. Use GitHub `main` as the release source. In Vercel, verify that project `harmonizer` has Root Directory `_legacy_web`, default Next.js output, and Production branch tracking `main`. `_legacy_web/vercel.json` enables Git-triggered builds for `main` only. Branches with older configuration can still produce Preview builds. Use a manual Preview only when a separate test environment is requested.
+3. For an authorized release, integrate the checked changes and the latest `main`, then push `main` without force. Apply only the new required Supabase migrations and platform changes for that release. Compare newly required server variables against Production through `vercel env ls production`. Use the deployment's Git SHA and `Ready / Production` status to verify that `https://harmonizer-ten.vercel.app` serves the release. Test the changed behavior on the live address.
+4. Use manual `npx vercel --prod --yes` only when needed, from the linked repository root with a clean checkout of the exact pushed `main` revision. Never publish from inside `_legacy_web` or from a dirty worktree. Vercel's CLI deploys local files and can publish changes missing from Git. Later Git builds only contain the committed tree.
 
 ## Vercel deployment retention
 

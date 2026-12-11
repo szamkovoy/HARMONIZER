@@ -9,11 +9,14 @@ import { adminFetch } from "../../../_lib/adminApi";
 import { LocaleTabs, translateFieldsFromRu } from "../../_components/LocaleTabs";
 import {
   DEFAULT_WIDGET_STYLE,
+  WIDGET_SCRIPT_PATH,
+  WIDGET_SCRIPT_VERSION,
   WIDGET_FONT_OPTIONS,
   normalizeWidgetConfig,
   resolveWidgetLocale,
   resolveWidgetTexts,
   widgetEmbedCode,
+  type QuestionElementType,
   type WidgetConfig,
   type WidgetElementType,
   type WidgetMethod,
@@ -48,16 +51,26 @@ type WidgetItem = {
 
 import type { CreateConsultationRecorder } from "../../../../../lib/paymentWidget/recorder";
 
+type WidgetStep = "question" | "payment";
+type FormElement = WidgetElementType | QuestionElementType;
+type EditorPanel = FormElement | "thanks" | "style" | "reminder";
+
 declare global {
   interface Window {
     HarmonizerWidget?: {
+      version?: number;
       createRecorder: CreateConsultationRecorder;
-      render: (host: HTMLElement, data: unknown, opts?: { preview?: boolean; thanks?: boolean }) => (() => void) | void;
+      render: (host: HTMLElement, data: unknown, opts?: { preview?: boolean; thanks?: boolean; previewStep?: WidgetStep }) => (() => void) | void;
     };
   }
 }
 
-const ELEMENT_LABELS: Record<WidgetElementType, string> = {
+const ELEMENT_LABELS: Record<FormElement, string> = {
+  questionPrompt: "Заголовок",
+  questionNotice: "Текст",
+  questionInput: "Поле вопроса и микрофон",
+  questionContinue: "Кнопка «Отправить»",
+  questionFooter: "Текст под кнопкой",
   title: "Заголовок",
   text: "Текст",
   method: "Платёжная система",
@@ -68,7 +81,14 @@ const ELEMENT_LABELS: Record<WidgetElementType, string> = {
   footer: "Текст под кнопкой",
 };
 
-const ELEMENT_FIELDS: Record<WidgetElementType, (keyof WidgetEditableTexts)[]> = {
+const PANEL_FIELDS: Record<Exclude<EditorPanel, "style">, (keyof WidgetEditableTexts)[]> = {
+  questionPrompt: ["questionPrompt"],
+  questionNotice: ["questionNotice"],
+  questionInput: [],
+  questionContinue: ["questionContinue"],
+  questionFooter: ["questionFooter"],
+  thanks: ["thanksTitle", "thanksBody"],
+  reminder: ["reminderSubject", "reminderBody"],
   title: ["title"],
   text: ["text"],
   method: ["methodRu", "methodInt"],
@@ -80,9 +100,10 @@ const ELEMENT_FIELDS: Record<WidgetElementType, (keyof WidgetEditableTexts)[]> =
 };
 
 const FIELD_LABELS: Record<keyof WidgetEditableTexts, string> = {
-  questionNotice: "Срок и способ ответа",
-  questionPrompt: "Вопрос на первом шаге",
-  questionContinue: "Кнопка перехода к оплате",
+  questionNotice: "Текст",
+  questionPrompt: "Заголовок",
+  questionContinue: "Надпись на кнопке",
+  questionFooter: "Текст под кнопкой",
   reminderSubject: "Тема письма-напоминания",
   reminderBody: "Текст напоминания (ссылка добавляется автоматически)",
   title: "Заголовок",
@@ -98,7 +119,7 @@ const FIELD_LABELS: Record<keyof WidgetEditableTexts, string> = {
   thanksBody: "Текст",
 };
 
-const MULTILINE = new Set<keyof WidgetEditableTexts>(["text", "footer", "thanksBody", "questionPrompt", "reminderBody"]);
+const MULTILINE = new Set<keyof WidgetEditableTexts>(["text", "footer", "thanksBody", "questionNotice", "questionFooter", "reminderBody"]);
 
 const LOCALE_NAMES: Record<WidgetLocale, string> = {
   ru: "русский",
@@ -133,7 +154,8 @@ export default function AdminPaymentWidgetEditorPage() {
   const [active, setActive] = useState(true);
   const [config, setConfig] = useState<WidgetConfig>(() => normalizeWidgetConfig({}));
   const [locale, setLocale] = useState<WidgetLocale>("ru");
-  const [selected, setSelected] = useState<WidgetElementType | "thanks" | "style" | "question" | null>("title");
+  const [step, setStep] = useState<WidgetStep>("question");
+  const [selected, setSelected] = useState<EditorPanel>("title");
   const [previewMethod, setPreviewMethod] = useState<WidgetMethod>("ru");
   const [previewThanks, setPreviewThanks] = useState(false);
   const [embedLang, setEmbedLang] = useState("ru");
@@ -153,7 +175,11 @@ export default function AdminPaymentWidgetEditorPage() {
         setTitle(w.item.title);
         setCatalogId(w.item.catalog_id);
         setActive(w.item.active);
-        setConfig(normalizeWidgetConfig(w.item.config));
+        const normalized = normalizeWidgetConfig(w.item.config);
+        setConfig(normalized);
+        setStep("question");
+        setSelected(normalized.consultation ? "questionPrompt" : "title");
+        setPreviewThanks(false);
         setCatalog(c.items);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Не удалось загрузить виджет");
@@ -174,21 +200,37 @@ export default function AdminPaymentWidgetEditorPage() {
     setConfig((prev) => ({ ...prev, style: { ...prev.style, [key]: value } }));
   }, []);
 
-  function moveElement(index: number, delta: number) {
-    setConfig((prev) => {
-      const next = [...prev.elements];
-      const target = index + delta;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return { ...prev, elements: next };
-    });
+  const editingQuestion = config.consultation && step === "question";
+  const formElements = editingQuestion ? config.questionElements : config.elements;
+
+  function chooseStep(next: WidgetStep) {
+    setStep(next);
+    setSelected(next === "question" ? "questionPrompt" : "title");
+    setPreviewThanks(false);
   }
 
-  function toggleElement(index: number) {
-    setConfig((prev) => ({
-      ...prev,
-      elements: prev.elements.map((e, i) => (i === index ? { ...e, visible: !e.visible } : e)),
-    }));
+  function editElement(panel: EditorPanel) {
+    setSelected(panel);
+    if (panel === "thanks") setPreviewThanks(true);
+    else if (panel !== "style" && panel !== "reminder") setPreviewThanks(false);
+  }
+
+  function changeElements<T extends { visible: boolean }>(items: readonly T[], index: number, delta?: number): T[] {
+    const next = [...items];
+    if (delta === undefined) {
+      next[index] = { ...next[index], visible: !next[index].visible };
+    } else {
+      const target = index + delta;
+      if (target >= 0 && target < next.length) [next[index], next[target]] = [next[target], next[index]];
+    }
+    return next;
+  }
+
+  function updateElement(index: number, delta?: number) {
+    setConfig((prev) => editingQuestion
+      ? { ...prev, questionElements: changeElements(prev.questionElements, index, delta) }
+      : { ...prev, elements: changeElements(prev.elements, index, delta) },
+    );
   }
 
   async function translate() {
@@ -255,6 +297,7 @@ export default function AdminPaymentWidgetEditorPage() {
       paymentMode: config.paymentMode,
       requireName: config.requireName,
       elements: config.elements,
+      questionElements: config.questionElements,
       style: config.style,
       kind: product?.product_kind ?? "one_time",
       prices: { ru, int },
@@ -330,7 +373,7 @@ export default function AdminPaymentWidgetEditorPage() {
                   if (consultation && (!product || product.product_kind !== "one_time")) {
                     setCatalogId(catalog.find((c) => c.tier === "diagnostics" && c.active)?.id ?? null);
                   }
-                  setSelected(consultation ? "question" : "title");
+                  chooseStep(consultation ? "question" : "payment");
                 }}>
                 <option value="payment">Оплата</option>
                 <option value="consultation">Вопрос перед оплатой</option>
@@ -373,14 +416,16 @@ export default function AdminPaymentWidgetEditorPage() {
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4">
             <h2 className="mb-2 text-sm font-semibold text-zinc-900">Элементы формы</h2>
-            <p className="mb-3 text-xs text-zinc-500">Нажмите на элемент, чтобы изменить его. Стрелки меняют порядок.</p>
+            {config.consultation && (
+              <select aria-label="Шаг виджета" value={step} onChange={(e) => chooseStep(e.target.value as WidgetStep)}
+                className={inputCls + " mb-3"}>
+                <option value="question">1. Вопрос</option>
+                <option value="payment">2. Оплата</option>
+              </select>
+            )}
             <div className="flex flex-col gap-1">
-              {config.consultation && (
-                <button type="button" className="rounded-lg border px-2 py-1.5 text-left text-sm"
-                  onClick={() => setSelected("question")}>Первый шаг и напоминание</button>
-              )}
-              {config.elements.map((el, index) => {
-                const locked = el.type === "email" || el.type === "button";
+              {formElements.map((el, index) => {
+                const locked = el.type === "email" || el.type === "button" || el.type === "questionInput" || el.type === "questionContinue";
                 const on = selected === el.type;
                 return (
                   <div
@@ -391,7 +436,7 @@ export default function AdminPaymentWidgetEditorPage() {
                   >
                     <button
                       type="button"
-                      onClick={() => setSelected(el.type)}
+                      onClick={() => editElement(el.type)}
                       className={`flex-1 text-left text-sm ${el.visible ? "text-zinc-900" : "text-zinc-400 line-through"}`}
                     >
                       {ELEMENT_LABELS[el.type]}
@@ -400,14 +445,14 @@ export default function AdminPaymentWidgetEditorPage() {
                       type="button"
                       title={locked ? "Обязательный элемент" : el.visible ? "Скрыть" : "Показать"}
                       disabled={locked}
-                      onClick={() => toggleElement(index)}
+                      onClick={() => updateElement(index)}
                       className="rounded p-1 text-zinc-400 hover:bg-zinc-100 disabled:opacity-30"
                     >
                       {el.visible ? <Eye size={15} /> : <EyeOff size={15} />}
                     </button>
                     <button
                       type="button"
-                      onClick={() => moveElement(index, -1)}
+                      onClick={() => updateElement(index, -1)}
                       disabled={index === 0}
                       className="rounded p-1 text-zinc-400 hover:bg-zinc-100 disabled:opacity-30"
                     >
@@ -415,8 +460,8 @@ export default function AdminPaymentWidgetEditorPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => moveElement(index, 1)}
-                      disabled={index === config.elements.length - 1}
+                      onClick={() => updateElement(index, 1)}
+                      disabled={index === formElements.length - 1}
                       className="rounded p-1 text-zinc-400 hover:bg-zinc-100 disabled:opacity-30"
                     >
                       <ArrowDown size={15} />
@@ -424,17 +469,17 @@ export default function AdminPaymentWidgetEditorPage() {
                   </div>
                 );
               })}
-              <div className="mt-2 flex gap-1">
-                {(["thanks", "style"] as const).map((k) => (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {(config.consultation ? (["style", "thanks", "reminder"] as const) : (["style", "thanks"] as const)).map((k) => (
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setSelected(k)}
+                    onClick={() => editElement(k)}
                     className={`flex-1 rounded-lg border px-2 py-1.5 text-sm ${
                       selected === k ? "border-emerald-500 bg-emerald-50 text-zinc-900" : "border-zinc-200 text-zinc-700"
                     }`}
                   >
-                    {k === "thanks" ? "Благодарность" : "Оформление"}
+                    {k === "thanks" ? "Благодарность" : k === "reminder" ? "Напоминание" : "Оформление"}
                   </button>
                 ))}
               </div>
@@ -444,16 +489,20 @@ export default function AdminPaymentWidgetEditorPage() {
           {selected && selected !== "style" ? (
             <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
               <h2 className="text-sm font-semibold text-zinc-900">
-                {selected === "thanks" ? "Благодарность после оплаты" : selected === "question" ? "Вопрос и напоминание" : ELEMENT_LABELS[selected]}
+                {selected === "thanks" ? "Благодарность после оплаты" : selected === "reminder" ? "Письмо-напоминание" : ELEMENT_LABELS[selected]}
               </h2>
-              <LocaleTabs
-                value={locale}
-                onChange={setLocale}
-                filled={localeFilled}
-                onTranslate={() => void translate()}
-                translating={translating}
-              />
-              {fallsBack ? (
+              {selected === "questionInput" ? (
+                <p className="text-xs text-zinc-500">Клиент может написать вопрос или записать его голосом.</p>
+              ) : (
+                <LocaleTabs
+                  value={locale}
+                  onChange={setLocale}
+                  filled={localeFilled}
+                  onTranslate={() => void translate()}
+                  translating={translating}
+                />
+              )}
+              {fallsBack && selected !== "questionInput" && selected !== "reminder" ? (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   Не все тексты переведены на {LOCALE_NAMES[locale]}: посетителям с этим языком будет показан
                   вариант на русском.
@@ -486,13 +535,11 @@ export default function AdminPaymentWidgetEditorPage() {
                   Имя обязательно
                 </label>
               ) : null}
-              {(selected === "thanks" ? (["thanksTitle", "thanksBody"] as const) : selected === "question" ? (["questionPrompt", "questionNotice", "questionContinue", "reminderSubject", "reminderBody"] as const) : ELEMENT_FIELDS[selected]).map(
-                (key) => textField(key),
-              )}
+              {PANEL_FIELDS[selected].map(textField)}
             </section>
           ) : null}
 
-          {selected === "style" ? <StyleEditor style={config.style} setStyle={setStyle} /> : null}
+          {selected === "style" ? <StyleEditor style={config.style} setStyle={setStyle} consultation={config.consultation} /> : null}
 
           <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-4">
             <h2 className="text-sm font-semibold text-zinc-900">Код для вставки на сайт</h2>
@@ -509,12 +556,12 @@ export default function AdminPaymentWidgetEditorPage() {
             </label>
             <div className="flex gap-2">
               <code className="block flex-1 break-all rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
-                {widgetEmbedCode(widget.id, embedLang)}
+                {widgetEmbedCode(widget.id, embedLang, config.consultation)}
               </code>
               <button
                 type="button"
                 onClick={() => {
-                  void navigator.clipboard.writeText(widgetEmbedCode(widget.id, embedLang));
+                  void navigator.clipboard.writeText(widgetEmbedCode(widget.id, embedLang, config.consultation));
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
@@ -534,7 +581,9 @@ export default function AdminPaymentWidgetEditorPage() {
 
         <div className="lg:sticky lg:top-4 lg:self-start">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <span>Предпросмотр:</span>
+            <span>{previewThanks ? "После оплаты" : config.consultation
+              ? (editingQuestion ? "Предпросмотр · Вопрос" : "Предпросмотр · Оплата")
+              : "Предпросмотр"}</span>
             <select
               value={locale}
               onChange={(e) => setLocale(e.target.value as WidgetLocale)}
@@ -546,29 +595,33 @@ export default function AdminPaymentWidgetEditorPage() {
                 </option>
               ))}
             </select>
-            <select
-              value={previewMethod}
-              onChange={(e) => setPreviewMethod(e.target.value as WidgetMethod)}
-              className="rounded-lg border border-zinc-200 px-2 py-1"
-            >
-              <option value="ru">посетитель из России</option>
-              <option value="int">посетитель из-за рубежа</option>
-            </select>
+            {!editingQuestion && !previewThanks && (
+              <select
+                value={previewMethod}
+                onChange={(e) => setPreviewMethod(e.target.value as WidgetMethod)}
+                className="rounded-lg border border-zinc-200 px-2 py-1"
+              >
+                <option value="ru">посетитель из России</option>
+                <option value="int">посетитель из-за рубежа</option>
+              </select>
+            )}
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={previewThanks} onChange={(e) => setPreviewThanks(e.target.checked)} />
               после оплаты
             </label>
           </div>
-          <WidgetPreview data={previewData} thanks={previewThanks} />
+          <WidgetPreview data={previewData} thanks={previewThanks} step={config.consultation ? step : undefined} />
           {!product ? <p className="mt-2 text-xs text-amber-700">Выберите продукт — без него виджет не принимает оплату.</p> : null}
           {product && !product.lava && config.paymentMode !== "ru" ? (
             <p className="mt-2 text-xs text-amber-700">
               У продукта нет оффера Lava — международная карта не будет показана. Привяжите его в каталоге.
             </p>
           ) : null}
-          <p className="mt-2 text-[11px] text-zinc-400">
-            Международная цена в предпросмотре — в евро; посетители из США увидят цену в долларах.
-          </p>
+          {!editingQuestion && !previewThanks && (
+            <p className="mt-2 text-[11px] text-zinc-400">
+              Международная цена в предпросмотре — в евро; посетители из США увидят цену в долларах.
+            </p>
+          )}
         </div>
       </div>
 
@@ -588,9 +641,9 @@ export default function AdminPaymentWidgetEditorPage() {
   );
 }
 
-function WidgetPreview(props: { data: unknown; thanks: boolean }) {
+function WidgetPreview(props: { data: unknown; thanks: boolean; step?: WidgetStep }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(() => typeof window !== "undefined" && Boolean(window.HarmonizerWidget));
+  const [ready, setReady] = useState(() => typeof window !== "undefined" && window.HarmonizerWidget?.version === WIDGET_SCRIPT_VERSION);
 
   useEffect(() => {
     if (ready) return;
@@ -599,7 +652,7 @@ function WidgetPreview(props: { data: unknown; thanks: boolean }) {
     const onLoad = () => setReady(true);
     script.addEventListener("load", onLoad);
     if (!existing) {
-      script.src = "/widget.js";
+      script.src = WIDGET_SCRIPT_PATH;
       script.async = true;
       script.setAttribute("data-hz-admin-preview", "1");
       document.body.appendChild(script);
@@ -608,9 +661,9 @@ function WidgetPreview(props: { data: unknown; thanks: boolean }) {
   }, [ready]);
 
   useEffect(() => {
-    if (!ready || !hostRef.current || !window.HarmonizerWidget) return;
-    return window.HarmonizerWidget.render(hostRef.current, props.data, { preview: true, thanks: props.thanks });
-  }, [ready, props.data, props.thanks]);
+    if (!ready || !hostRef.current || window.HarmonizerWidget?.version !== WIDGET_SCRIPT_VERSION) return;
+    return window.HarmonizerWidget.render(hostRef.current, props.data, { preview: true, thanks: props.thanks, previewStep: props.step });
+  }, [ready, props.data, props.thanks, props.step]);
 
   return (
     <div className="rounded-xl border border-dashed border-zinc-300 bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px] p-6">
@@ -622,6 +675,7 @@ function WidgetPreview(props: { data: unknown; thanks: boolean }) {
 
 function StyleEditor(props: {
   style: WidgetStyle;
+  consultation: boolean;
   setStyle: <K extends keyof WidgetStyle>(key: K, value: WidgetStyle[K]) => void;
 }) {
   const { style, setStyle } = props;
@@ -679,7 +733,7 @@ function StyleEditor(props: {
       <div className="grid gap-3 sm:grid-cols-2">
         {color("background", "Фон")}
         {color("textColor", "Цвет текста")}
-        {color("accentColor", "Цвет кнопки и выделения")}
+        {color("accentColor", props.consultation ? "Цвет кнопок, микрофона и выделения" : "Цвет кнопки и выделения")}
         {color("buttonTextColor", "Цвет надписи на кнопке")}
         {color("borderColor", "Цвет рамки")}
         {num("borderWidth", "Толщина рамки, px (0 — без рамки)")}

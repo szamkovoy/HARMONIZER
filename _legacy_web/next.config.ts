@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
     "/api/admin/consultations/*/answer": [
       "./node_modules/ffmpeg-static/ffmpeg", "./node_modules/ffmpeg-static/index.js",
     ],
+    "/api/admin/consultations/*/question-playback": [
+      "./node_modules/ffmpeg-static/ffmpeg", "./node_modules/ffmpeg-static/index.js",
+    ],
     "/api/admin/stories/process": storyProcessBinaryIncludes,
     "/app/api/admin/stories/process": storyProcessBinaryIncludes,
   },

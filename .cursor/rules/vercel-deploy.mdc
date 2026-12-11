@@ -5,22 +5,11 @@ alwaysApply: true
 
 # Vercel Deploy
 
-When the user asks to deploy the backend to Vercel:
+## Release workflow
 
-- Before deploying, compare required server runtime variables from root `.env.local`, `_legacy_web/.env.local`, `DEPLOY.md`, and code references with `npx vercel env ls`.
-- Proactively add missing required Vercel variables with `npx vercel env add <NAME> production` when their local value is known and safe to sync. Do not ask an extra question just to mirror a required local server config.
-- Never add client-only Expo variables as server secrets unless the backend actually requires them.
-- Do not replace missing env with code defaults. Required env must fail fast until Vercel config is fixed.
-- Deploy from the repository root, not from `_legacy_web`.
-- Use:
+Use GitHub `main` as the single source for the live HARMONIZER web app. Follow the [Production workflow in DEPLOY.md](../../DEPLOY.md#vercel-production-workflow) in Cursor and Codex.
 
-```bash
-cd /Users/sergey/Desktop/HARMONIZER
-npx vercel --prod --yes
-```
-
-- The Vercel project `harmonizer` must have `Root Directory = _legacy_web`.
-- Keep `Output Directory` as the Next.js default, not a manual `.next` override.
-- `_legacy_web/next.config.ts` should keep `outputFileTracingRoot` pointed at `_legacy_web` itself.
-- `.vercelignore` must exclude root Expo/iOS/Android files without excluding `_legacy_web/app` or `_legacy_web/modules`.
-- Do not run `npx vercel --prod` from inside `_legacy_web`; that can make Vercel look for `_legacy_web/_legacy_web`.
+- Before starting in another chat, check the branch, working tree and other worktrees. Changes belong to files or commits, independently of the chat in which they were made. Preserve unrelated work and carry any intended changes into the release commit.
+- When Sergey asks to publish a web change, commit the intended changes, integrate them into current `main` and push `main`. Confirm that Vercel Production tracks `main`. A push to a working branch is only a Git handoff.
+- Prefer the Git-triggered build. For an explicitly requested manual Production deployment, deploy the same committed and pushed `main` revision from a clean repository root. See `DEPLOY.md` for preflight and verification. Preview is reserved for explicit test requests.
+- Check the live alias `harmonizer-ten.vercel.app`, Production status, commit SHA and the specific changed behavior before reporting a release.

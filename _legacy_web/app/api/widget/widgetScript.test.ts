@@ -87,6 +87,7 @@ describe("widget paid return", () => {
 
 type MiniNode = {
   tag: string;
+  src?: string;
   innerHTML: string;
   replaceChildren: (...children: MiniNode[]) => void;
   setPointerCapture: () => void;
@@ -188,7 +189,7 @@ function methodLabels(host: MiniNode): string[] {
   return labels;
 }
 
-function renderMethods(data: Record<string, unknown>, applePay: boolean) {
+function renderMethods(data: Record<string, unknown>, applePay: boolean, previewStep?: "question" | "payment") {
   const document = {
     currentScript: null,
     readyState: "complete",
@@ -208,6 +209,8 @@ function renderMethods(data: Record<string, unknown>, applePay: boolean) {
     location: { href: "https://site.ru/landing" },
     navigator: { language: "ru", languages: ["ru"] },
     document,
+    addEventListener() {},
+    removeEventListener() {},
     ApplePaySession: applePay ? { canMakePayments: () => true } : undefined,
   };
   const context = createContext({
@@ -223,7 +226,7 @@ function renderMethods(data: Record<string, unknown>, applePay: boolean) {
   (window as { HarmonizerWidget?: { render: (host: MiniNode, data: unknown, opts: unknown) => void } }).HarmonizerWidget?.render(
     host,
     data,
-    { preview: true },
+    { preview: true, previewStep },
   );
   return host;
 }
@@ -429,6 +432,7 @@ function bootMountPage(opts: {
   href?: string;
   sessionStorage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   media?: { getUserMedia: () => Promise<unknown>; Recorder: unknown };
+  crypto?: Pick<typeof webcrypto, "getRandomValues">;
 
   scriptAttrs: Record<string, string>;
   scriptSrc: string;
@@ -451,7 +455,7 @@ function bootMountPage(opts: {
   const events = new Map<string, Set<(ev: unknown) => void>>();
   const location = { href: opts.href || "https://site.ru/consult/" };
   const window = {
-    crypto: webcrypto,
+    crypto: opts.crypto || webcrypto,
     sessionStorage: opts.sessionStorage,
     MediaRecorder: opts.media?.Recorder,
     PointerEvent: class {},
@@ -485,7 +489,7 @@ function bootMountPage(opts: {
     history: window.history,
     URL,
     Intl,
-    performance, Blob, setInterval, clearInterval,
+    performance, Blob, btoa, setInterval, clearInterval,
     setTimeout,
     clearTimeout,
     fetch,
@@ -682,6 +686,7 @@ function consultationPage(handler: (path: string, init: RequestInit) => Promise<
   href?: string;
   sessionStorage?: Parameters<typeof bootMountPage>[0]["sessionStorage"];
   media?: Parameters<typeof bootMountPage>[0]["media"];
+  crypto?: Parameters<typeof bootMountPage>[0]["crypto"];
   locale?: typeof WIDGET_LOCALES[number];
 } = {}) {
   const locale = extras.locale || "ru";
@@ -694,7 +699,7 @@ function consultationPage(handler: (path: string, init: RequestInit) => Promise<
       const path = new URL(url).pathname;
       if (path === "/api/widget/w1") return response({
         ...WIDGET_CONFIG, consultation: true, locale, texts: getWidgetEditableDefaults(locale),
-        elements: [{ type: "name", visible: true }, ...WIDGET_CONFIG.elements],
+        elements: [{ type: "name", visible: true }, { type: "price", visible: true }, ...WIDGET_CONFIG.elements],
       });
       return handler(path, init as RequestInit);
     },
@@ -717,7 +722,7 @@ function edit(page: TestPage, value: string) {
   input.value = value;
   event(input, "input");
 }
-function mediaFixture() {
+function mediaFixture(contentType = "audio/webm;codecs=opus", hasTypeProbe = true, sample: BlobPart = "sound") {
   const stopTrack = vi.fn();
   const stream = { getTracks: () => [{ stop: stopTrack }] };
   let grant!: (stream: unknown) => void;
@@ -725,15 +730,15 @@ function mediaFixture() {
     .mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }))
     .mockResolvedValue(stream);
   class Recorder {
-    static isTypeSupported = () => true;
+    static isTypeSupported = hasTypeProbe ? (type: string) => type === contentType : undefined;
     state = "inactive";
-    mimeType = "audio/webm;codecs=opus";
+    mimeType = contentType;
     ondataavailable!: (event: { data: Blob }) => void;
     onstop!: () => void;
     start() { this.state = "recording"; }
     stop() {
       this.state = "inactive";
-      this.ondataavailable({ data: new Blob(["sound"]) });
+      this.ondataavailable({ data: new Blob([sample]) });
       this.onstop();
     }
   }
@@ -744,17 +749,101 @@ const pointer = { isPrimary: true, button: 0, pointerId: 1 };
 describe("consultation landing and shared recorder", () => {
   afterEach(() => vi.useRealTimers());
 
-  it.each(WIDGET_LOCALES)("renders price, response time, textarea, mic and submit before permission in %s", async locale => {
+  it.each(WIDGET_LOCALES)("renders the question without payment details before permission in %s", async locale => {
     const { media } = mediaFixture();
     const page = consultationPage(() => response({}), { locale, media });
     await flushMicrotasks();
-    expect(node(page, n => n.className === "price").children.length + node(page, n => n.className === "price").textContent.length).toBeGreaterThan(0);
-    expect(node(page, n => n.tag === "#text" && n.textContent.includes("24"))).toBeTruthy();
+    expect(findNode(page.host!, n => n.className === "price" || n.attrs.role === "radiogroup")).toBeNull();
+    expect(findNode(page.host!, n => ["title", "text", "footer"].includes(n.className))).toBeNull();
+    expect(node(page, n => n.attrs.role === "timer").textContent).toMatch(/15/);
+    expect(node(page, n => n.tag === "textarea").attrs["aria-label"]).toBeTruthy();
     expect(node(page, n => n.tag === "textarea").attrs.maxlength).toBe(12000);
     expect(node(page, n => n.className === "mic").innerHTML).toContain("<svg");
     expect(node(page, n => n.className === "pay").textContent).toBe(getWidgetEditableDefaults(locale).questionContinue);
     expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+  });
+
+  it("uses a consultation response when the first server offers a stale payment-only configuration", async () => {
+    const page = bootMountPage({
+      scriptAttrs: {
+        "data-id": "w1", "data-lang": "ru", "data-api": "https://stale.test", "data-flow": "consultation",
+      },
+      scriptSrc: "https://api.test/widget.js",
+      fetchImpl: (url) => response({
+        ...WIDGET_CONFIG,
+        consultation: new URL(url).hostname !== "stale.test",
+        texts: getWidgetEditableDefaults("ru"),
+      }),
+    });
+    await flushMicrotasks(20);
+    expect(page.calls).toHaveLength(2);
+    expect(new URL(page.calls[0].url).hostname).toBe("stale.test");
+    expect(new URL(page.calls[1].url).hostname).not.toBe("stale.test");
+    expect(page.calls.every(c => new URL(c.url).searchParams.has("v"))).toBe(true);
+    expect(node(page, n => n.tag === "textarea")).toBeTruthy();
+    expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+  });
+
+  it("uses the chosen preview step with independent titles, footers and price", () => {
+    const data = {
+      ...METHOD_DATA,
+      consultation: true,
+      texts: { ...getWidgetEditableDefaults("ru"), title: "Заголовок оплаты", questionPrompt: "Заголовок вопроса",
+        questionFooter: "Текст под отправкой", footer: "Текст под оплатой" },
+      elements: ["title", "method", "price", "email", "button", "footer"].map(type => ({ type, visible: true })),
+      questionElements: [
+        { type: "questionPrompt", visible: false },
+        { type: "questionInput", visible: true },
+        { type: "questionContinue", visible: true },
+        { type: "questionFooter", visible: true },
+      ],
+    };
+    const question = renderMethods(data, false, "question");
+    expect(findNode(question, n => n.className === "title" || n.className === "price")).toBeNull();
+    expect(findNode(question, n => n.tag === "textarea")).toBeTruthy();
+    expect(findNode(question, n => n.textContent === "Текст под отправкой")).toBeTruthy();
+    expect(findNode(question, n => n.textContent === "Текст под оплатой")).toBeNull();
+
+    const payment = renderMethods(data, false, "payment");
+    expect(findNode(payment, n => n.className === "title")?.textContent).toBe("Заголовок оплаты");
+    expect(findNode(payment, n => n.className === "price")).toBeTruthy();
+    expect(findNode(payment, n => n.textContent === "Текст под оплатой")).toBeTruthy();
+    expect(findNode(payment, n => n.tag === "textarea")).toBeNull();
+    expect(findNode(payment, n => n.textContent === "Текст под отправкой")).toBeNull();
+  });
+
+  it("shows the player in place of text and returns unsent text after deleting a recording", async () => {
+    vi.useFakeTimers();
+    const mic = mediaFixture();
+    const drafts: Record<string, unknown>[] = [];
+    const page = consultationPage((_path, init) => {
+      drafts.push(JSON.parse(String(init.body)));
+      return response(credentials);
+    }, { media: mic.media });
+    await flushMicrotasks();
+    expect(node(page, n => n.attrs.role === "timer").textContent).toBe("до 15 мин.");
+    edit(page, "Черновик вопроса");
+    const button = node(page, n => n.className === "mic");
+    event(button, "pointerdown", pointer);
+    mic.grant();
+    await flushMicrotasks();
+    vi.advanceTimersByTime(600);
+    event(button, "pointerup", pointer);
+    expect(node(page, n => n.className.startsWith("question-input")).attrs["aria-hidden"]).toBe("true");
+    expect(node(page, n => n.className.startsWith("question-review")).attrs["aria-hidden"]).toBe("false");
+    expect(node(page, n => n.tag === "audio").src).toMatch(/^blob:/);
+    const discard = node(page, n => n.className === "discard");
+    expect(discard.textContent).toBe("Удалить запись");
+    event(discard, "click");
+    expect(node(page, n => n.attrs.role === "timer").textContent).toBe("до 15 мин.");
+    expect(node(page, n => n.className.startsWith("question-input")).attrs["aria-hidden"]).toBe("false");
+    expect(node(page, n => n.className.startsWith("question-review")).attrs["aria-hidden"]).toBe("true");
+    expect(node(page, n => n.tag === "textarea").value).toBe("Черновик вопроса");
+    sendQuestion(page);
+    await flushMicrotasks(20);
+    expect(drafts).toEqual([expect.objectContaining({ text: "Черновик вопроса" })]);
+    expect(node(page, n => n.className === "price")).toBeTruthy();
   });
 
   it("reuses the UUID across lost responses and double taps, changes it for edited text, keeps question out of checkout", async () => {
@@ -768,7 +857,7 @@ describe("consultation landing and shared recorder", () => {
       }
       checkout = JSON.parse(String(init.body));
       return response({ paymentUrl: "https://pay.test" });
-    });
+    }, { crypto: { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) } });
     await flushMicrotasks();
     edit(page, "question one");
     sendQuestion(page);
@@ -782,11 +871,13 @@ describe("consultation landing and shared recorder", () => {
     await flushMicrotasks();
     expect(drafts).toHaveLength(3);
     expect(drafts[0]).toEqual(drafts[1]);
-    expect(drafts[0].requestId).toMatch(/^[a-f0-9-]{36}$/);
+    const uuidV4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+    expect(drafts[0].requestId).toMatch(uuidV4);
     expect(drafts[2].requestId).not.toBe(drafts[1].requestId);
     pressPay(page.host!);
     await flushMicrotasks();
-    expect(checkout).toMatchObject({ consultationId: credentials.id, consultationToken: credentials.token });
+    expect(checkout).toMatchObject({ consultationId: credentials.id, consultationToken: credentials.token,
+      checkoutAttemptId: expect.stringMatching(uuidV4) });
     expect(JSON.stringify(checkout)).not.toContain("question");
   });
 
@@ -816,6 +907,11 @@ describe("consultation landing and shared recorder", () => {
     expect(first.window.location.href).toBe("https://payment.test/checkout");
     expect(saved.size).toBe(1);
     expect(JSON.stringify([...saved.values()])).not.toContain("Sensitive question");
+
+    const fresh = consultationPage(handler, { sessionStorage });
+    await flushMicrotasks(20);
+    expect(node(fresh, n => n.tag === "textarea")).toBeTruthy();
+    expect(findNode(fresh.host!, n => n.attrs.type === "email")).toBeNull();
 
     const pending = consultationPage(handler, { href: fixtureUrl + "?hz_unpaid=w1", sessionStorage });
     await flushMicrotasks(20);
@@ -847,9 +943,12 @@ describe("consultation landing and shared recorder", () => {
     expect(resume).toHaveBeenCalledTimes(2);
   });
 
-  it("continues after first permission, meters audio, plays it back and retries a verified upload without a second PUT", async () => {
+  it.each([
+    { mime: "audio/webm;codecs=opus", expectedType: "audio/webm", hasTypeProbe: true },
+    { mime: "audio/mp4;codecs=mp4a.40.2", expectedType: "audio/mp4", hasTypeProbe: false },
+  ])("records $expectedType after first permission and retries upload confirmation without a second PUT", async ({ mime, expectedType, hasTypeProbe }) => {
     vi.useFakeTimers();
-    const mic = mediaFixture();
+    const mic = mediaFixture(mime, hasTypeProbe);
     let confirmed = false;
     const drafts: Record<string, unknown>[] = [];
     const puts: RequestInit[] = [];
@@ -863,12 +962,18 @@ describe("consultation landing and shared recorder", () => {
       throw new Error("unexpected request");
     }, { media: mic.media });
     await flushMicrotasks();
+    edit(page, "Текст, который не отправится вместе с аудио");
     const button = node(page, n => n.className === "mic");
+    const notice = node(page, n => n.className === "mic-notice");
     event(button, "pointerdown", pointer);
+    expect(mic.media.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(notice.textContent).toBe("");
     vi.advanceTimersByTime(600);
+    expect(notice.textContent).toBe("Разрешите доступ к микрофону");
     event(button, "pointerup", pointer);
     mic.grant();
     await flushMicrotasks();
+    expect(notice.textContent).toBe("");
     expect(button.attrs["aria-label"]).toContain("Остановить");
     vi.advanceTimersByTime(1_200);
     expect(node(page, n => n.attrs.role === "timer").textContent).toBe("0:01");
@@ -884,11 +989,111 @@ describe("consultation landing and shared recorder", () => {
     await flushMicrotasks(20);
     expect(node(page, n => n.attrs.type === "email")).toBeTruthy();
     expect(puts).toHaveLength(1);
-    expect(puts[0]).toMatchObject({ method: "PUT", headers: { "Content-Type": "audio/webm" } });
+    expect(puts[0]).toMatchObject({ method: "PUT", headers: { "Content-Type": expectedType } });
     expect(puts[0].body).toBeInstanceOf(Blob);
-    expect(drafts[0]).toMatchObject({ contentType: "audio/webm", bytes: 5, duration: 1.2 });
+    expect(drafts[0]).toMatchObject({ contentType: expectedType, bytes: 5, duration: 1.2 });
+    expect(drafts[0]).not.toHaveProperty("text");
     expect(drafts[0]).toEqual(drafts[1]);
     expect(page.calls.filter(c => c.url.endsWith("/confirm"))).toHaveLength(2);
+  });
+
+  it("resumes a large recording from the storage offset after the connection drops", async () => {
+    vi.useFakeTimers();
+    const length = 10_428_300;
+    const chunk = 6 * 1024 * 1024;
+    const mic = mediaFixture("audio/webm;codecs=opus", true, new Uint8Array(length));
+    const endpoints: string[] = [];
+    const offsets: number[] = [];
+    const objectPath = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/question.webm";
+    const uploadUrl = "https://project.supabase.co/storage/v1/object/upload/sign/consultation-audio/" + objectPath + "?token=upload-ticket";
+    const session = "/storage/v1/upload/resumable/sign/session";
+    let confirmed = false;
+    const page = consultationPage(async (path, init) => {
+      if (path.endsWith("/draft")) return response({ ...credentials, uploadUrl });
+      if (path.endsWith("/confirm")) return response({}, confirmed ? 200 : 409);
+      endpoints.push(String(init.method));
+      const headers = init.headers as Record<string, string>;
+      expect(headers["x-signature"]).toBe("upload-ticket");
+      if (init.method === "POST") {
+        expect(path).toBe("/storage/v1/upload/resumable/sign");
+        expect(headers["Upload-Length"]).toBe(String(length));
+        expect(headers["Upload-Metadata"]).toContain("objectName " + btoa(objectPath));
+        return new Response(null, { status: 201, headers: { Location: session } });
+      }
+      expect(path).toBe(session);
+      if (init.method === "HEAD") {
+        return new Response(null, { status: 200, headers: { "Upload-Offset": String(chunk) } });
+      }
+      const offset = Number(headers["Upload-Offset"]);
+      offsets.push(offset);
+      expect((init.body as Blob).size).toBe(offset ? length - chunk : chunk);
+      if (offsets.length === 2) throw new TypeError("disconnected");
+      confirmed = offset === chunk;
+      return new Response(null, { status: 204, headers: { "Upload-Offset": String(offset ? length : chunk) } });
+    }, { media: mic.media });
+
+    await flushMicrotasks(20);
+    const button = node(page, n => n.className === "mic");
+    event(button, "click", { detail: 0 });
+    mic.grant();
+    await flushMicrotasks(20);
+    vi.advanceTimersByTime(900_000);
+    const audio = node(page, n => n.tag === "audio");
+    const src = audio.src;
+    sendQuestion(page);
+    await flushMicrotasks(60);
+    expect(node(page, n => n.className === "question-status").textContent).toContain("Не удалось сохранить");
+    expect(audio.src).toBe(src);
+    expect(findNode(page.host!, n => n.attrs.type === "email")).toBeNull();
+
+    sendQuestion(page);
+    await flushMicrotasks(60);
+    expect(endpoints).toEqual(["POST", "PATCH", "PATCH", "HEAD", "PATCH"]);
+    expect(offsets).toEqual([0, chunk, chunk]);
+    expect(node(page, n => n.attrs.type === "email")).toBeTruthy();
+  });
+
+  it("does not flash the permission hint on repeat even if the microphone takes time to start", async () => {
+    vi.useFakeTimers();
+    const mic = mediaFixture();
+    const page = consultationPage(() => response({}), { media: mic.media });
+    await flushMicrotasks();
+    const button = node(page, n => n.className === "mic");
+    const notice = node(page, n => n.className === "mic-notice");
+    event(button, "click", { detail: 0 });
+    mic.grant();
+    await flushMicrotasks();
+    vi.advanceTimersByTime(1_000);
+    event(button, "click", { detail: 0 });
+    event(node(page, n => n.className === "discard"), "click");
+
+    let grantAgain!: (stream: unknown) => void;
+    mic.media.getUserMedia.mockImplementationOnce(() => new Promise(resolve => { grantAgain = resolve; }));
+    event(button, "click", { detail: 0 });
+    vi.advanceTimersByTime(800);
+    expect(notice.textContent).toBe("");
+    grantAgain({ getTracks: () => [{ stop() {} }] });
+    await flushMicrotasks();
+    expect(button.attrs["aria-label"]).toContain("Остановить");
+    vi.advanceTimersByTime(1_000);
+    event(button, "click", { detail: 0 });
+  });
+
+  it("lets visitors send text after denying microphone access", async () => {
+    vi.useFakeTimers();
+    const mic = mediaFixture();
+    mic.media.getUserMedia.mockReset().mockRejectedValue(Object.assign(new Error(), { name: "NotAllowedError" }));
+    const handler = vi.fn(() => response(credentials));
+    const page = consultationPage(handler, { media: mic.media });
+    await flushMicrotasks();
+    event(node(page, n => n.className === "mic"), "click", { detail: 0 });
+    await flushMicrotasks();
+    expect(node(page, n => n.className === "mic-notice").textContent).toContain("Проверьте доступ");
+    edit(page, "Вопрос текстом");
+    sendQuestion(page);
+    await flushMicrotasks(20);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(node(page, n => n.attrs.type === "email")).toBeTruthy();
   });
 
   it.each([["user", 900], ["admin", 1800]] as const)("shows last-minute countdown, auto-stops and supports hold to re-record for %s", async (role, limit) => {
@@ -904,10 +1109,14 @@ describe("consultation landing and shared recorder", () => {
     event(button, "click", { detail: 0 });
     mic.grant();
     await flushMicrotasks();
-    vi.advanceTimersByTime((limit - 59) * 1000);
-    expect(findNode(parent, n => n.attrs.role === "timer")!.textContent).toContain("Remaining");
-    vi.advanceTimersByTime(59_000);
+    const timer = findNode(parent, n => n.attrs.role === "timer")!;
+    vi.advanceTimersByTime((limit - 59) * 1000 + 150);
+    expect(timer.textContent).toBe("Remaining 0:59");
+    expect(timer.className).toBe("timer ending");
+    vi.advanceTimersByTime(58_850);
+    expect(findNode(parent, n => n.tag === "audio")!.src).toMatch(/^blob:/);
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ duration: limit });
+    expect(timer.className).toBe("timer");
     event(button, "pointerdown", pointer);
     await flushMicrotasks();
     vi.advanceTimersByTime(500);

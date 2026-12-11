@@ -5,7 +5,7 @@ import { prepareRecording } from "./prepareRecording";
 
 describe("portable consultation audio", () => {
   it.each([
-    ["audio/webm", "libopus", "webm", []],
+    ["audio/webm", "libopus", "webm", ["-live", "1"]],
     ["audio/mp4", "aac", "mp4", ["-movflags", "frag_keyframe+empty_moov"]],
     ["audio/ogg", "libopus", "ogg", []],
   ] as const)("makes a seekable AAC recording from %s", async (type, codec, format, extra) => {

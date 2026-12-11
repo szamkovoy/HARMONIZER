@@ -7,6 +7,10 @@ depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
 
+## 2026-12-11 — Источник Production Vercel
+
+Исправления виджета оставались незакоммиченными в отдельном worktree. На рабочем домене Vercel сборка `dpl_BFmmnos2NrifENox5dAmzyghgXi2` отдавала ранний редактор и файл виджета из `292842dc`. Более ранняя сборка Production `dpl_3r1S8ifWDRWSbHFxAgHWzULax9KK` отдавала редактор с двумя шагами и файл версии `2026120502`. Четыре последующих Preview соответствовали Git-коммитам `5e20c3d5`, `1ffd9732`, `5e4b08b3`, `7cb78d5d`. Правила выпуска закрепляют GitHub `main` как источник Production, а конфигурация проекта разрешает автосборку только для этой ветки.
+
 ## 2026-12-04 — Консультации
 
 Короткие запросы виджета используют запасной маршрут через hz-proxy. Закрытое аудио загружается в Storage, удаление файлов отделено от сохранения платёжной истории.

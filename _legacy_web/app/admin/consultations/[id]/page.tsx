@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { WIDGET_SCRIPT_PATH } from "../../../../lib/paymentWidget/config";
 import type { ConsultationRecording } from "../../../../lib/paymentWidget/recorder";
 import { adminFetch, AdminApiError } from "../../_lib/adminApi";
 import { getBrowserSupabase } from "../../_lib/supabaseBrowser";
@@ -63,7 +64,7 @@ function AnswerEditor({ row, onPublished }: { row: ConsultationDetail; onPublish
 
   return <section className="space-y-3 rounded-2xl border border-zinc-200 p-4">
     <h2 className="font-semibold">{row.answerUrl ? "Записать новый ответ" : "Записать ответ"}</h2>
-    <Script src="/widget.js" onReady={() => setReady(true)} onError={() => setError("Не удалось открыть диктофон.")} />
+    <Script src={WIDGET_SCRIPT_PATH} onReady={() => setReady(true)} onError={() => setError("Не удалось открыть диктофон.")} />
     <div inert={busy} ref={host} />
     <button disabled={!recording || busy} onClick={() => void publish()}
       className="rounded-lg bg-emerald-800 px-4 py-2 text-white disabled:opacity-40">
@@ -71,6 +72,72 @@ function AnswerEditor({ row, onPublished }: { row: ConsultationDetail; onPublish
     </button>
     {error && <p role="alert">{error}</p>}
   </section>;
+}
+
+function formatPlaybackTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function QuestionPlayer({ id, url }: { id: string; url: string }) {
+  const requested = useRef(false);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [playbackUnavailable, setPlaybackUnavailable] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [total, setTotal] = useState<number | null>(null);
+
+  async function prepareSeekableAudio() {
+    if (requested.current) return;
+    requested.current = true;
+    setPreparing(true);
+    try {
+      const result = await adminFetch<{ url: string }>(
+        `/api/admin/consultations/${id}/question-playback`, { method: "POST" }, { timeoutMs: 65_000 },
+      );
+      setElapsed(0);
+      setTotal(null);
+      setPlaybackUrl(result.url);
+    } catch {
+      setPlaybackUnavailable(true);
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  function updateTime({ currentTarget }: SyntheticEvent<HTMLAudioElement>) {
+    setElapsed(currentTarget.currentTime);
+    setTotal(Number.isFinite(currentTarget.duration) && currentTarget.duration > 0
+      ? currentTarget.duration : null);
+  }
+
+  return <>
+    <audio className="w-full" src={playbackUrl ?? url} controls={!preparing} preload="metadata"
+      onTimeUpdate={updateTime}
+      onDurationChange={updateTime}
+      onLoadedMetadata={event => {
+        updateTime(event);
+        if (!playbackUrl && (!Number.isFinite(event.currentTarget.duration) || event.currentTarget.duration <= 0)) {
+          event.currentTarget.pause();
+          void prepareSeekableAudio();
+        }
+      }}
+      onError={() => {
+        if (playbackUrl) {
+          setPlaybackUrl(null);
+          setPlaybackUnavailable(true);
+        } else {
+          void prepareSeekableAudio();
+        }
+      }} />
+    {preparing ? <p className="text-sm" role="status">Подготавливаем перемотку…</p> : total !== null ? (
+      <p className="text-sm tabular-nums" aria-label="Прошло / длительность">
+        {formatPlaybackTime(elapsed)} / {formatPlaybackTime(Math.round(total))}
+      </p>
+    ) : playbackUnavailable ? (
+      <p className="text-sm">Длительность недоступна · {formatPlaybackTime(elapsed)}</p>
+    ) : null}
+  </>;
 }
 
 function Detail({ id }: { id: string }) {
@@ -106,7 +173,7 @@ function Detail({ id }: { id: string }) {
       </div>
       <section className="space-y-2"><h2 className="font-semibold">Вопрос</h2>
         {row.question_text && <p className="whitespace-pre-wrap break-words">{row.question_text}</p>}
-        {row.questionUrl && <audio className="w-full" src={row.questionUrl} controls preload="metadata" />}
+        {row.questionUrl && <QuestionPlayer key={row.questionUrl} id={row.id} url={row.questionUrl} />}
         {!row.questionUrl && !row.question_text && <p>{row.status === "expired" ? "Содержимое удалено по сроку хранения." : "Вопрос пока недоступен."}</p>}
       </section>
       {row.answerUrl && <section className="space-y-2"><h2 className="font-semibold">Опубликованный ответ</h2>

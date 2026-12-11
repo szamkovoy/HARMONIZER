@@ -8,7 +8,7 @@ import { matchesContainer, type AudioType } from "../../_utils/consultationAudio
 const inputFormats: Record<AudioType, string> = { "audio/mp4": "mov", "audio/webm": "matroska", "audio/ogg": "ogg" };
 
 // MediaRecorder files may have no seek index, and Opus support varies across
-// browsers. Publish a seekable AAC/M4A once, when an administrator sends it.
+// browsers. Convert to AAC/M4A with an index for seeking.
 export async function prepareRecording(input: ArrayBuffer, type: AudioType): Promise<Buffer | null> {
   const bytes = Buffer.from(input);
   if (!matchesContainer(bytes, type)) return null;

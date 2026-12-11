@@ -27,19 +27,28 @@ export async function detail(db: SupabaseClient, id: string) {
   return row;
 }
 
+export const QUESTION_PLAYBACK_TTL_S = 30 * 60;
+
+export function ownQuestionPath(id: string, path: unknown): path is string {
+  return typeof path === "string" && path.startsWith(id + "/") &&
+    /^question\.(webm|m4a|ogg|aac|mp3)$/.test(path.slice(id.length + 1));
+}
+
 export async function adminDetail(db: SupabaseClient, id: string) {
   const { question_ready, question_path, answer_path, paid_contract_id, ...row } = await detail(db, id);
   const storage = db.storage.from(AUDIO_BUCKET);
-  async function signed(path: string | null) {
-    if (!path || row.status === "expired") return null;
-    const { data, error } = await storage.createSignedUrl(path, 600);
+  async function signed(path: string | null, ttl = 600) {
+    if (!path || row.status === "expired" || ttl < 1) return null;
+    const { data, error } = await storage.createSignedUrl(path, ttl);
     if (error) throw error;
     return data.signedUrl;
   }
-  const questionFile = question_ready && typeof question_path === "string" &&
-    question_path.startsWith(id + "/") && /^question\.(webm|m4a|ogg|aac|mp3)$/.test(question_path.slice(id.length + 1));
+  const questionFile = question_ready && ownQuestionPath(id, question_path);
+  const questionTtl = row.expires_at
+    ? Math.min(QUESTION_PLAYBACK_TTL_S, Math.floor((Date.parse(row.expires_at) - Date.now()) / 1000))
+    : QUESTION_PLAYBACK_TTL_S;
   const [questionUrl, answerUrl] = await Promise.all([
-    signed(questionFile ? question_path : null),
+    signed(questionFile ? question_path : null, questionTtl),
     signed(ownAnswerPath(id, answer_path) ? answer_path : null),
   ]);
   return { ...row, question_text: row.status === "expired" ? null : row.question_text,

@@ -24,8 +24,12 @@ export const WIDGET_PUBLIC_ORIGIN = "https://harmonizer.zamkovoi.yoga";
  */
 export const WIDGET_SCRIPT_ORIGIN = "https://zamkovoi.yoga/hz";
 
-export function widgetEmbedCode(widgetId: string, lang: string): string {
-  return `<script src="${WIDGET_SCRIPT_ORIGIN}/widget.js" data-id="${widgetId}" data-lang="${lang}" data-api="${WIDGET_SCRIPT_ORIGIN}" async></script>`;
+export const WIDGET_SCRIPT_VERSION = 2026120502;
+export const WIDGET_SCRIPT_PATH = `/widget.js?v=${WIDGET_SCRIPT_VERSION}`;
+
+export function widgetEmbedCode(widgetId: string, lang: string, consultation = false): string {
+  const flow = consultation ? ' data-flow="consultation"' : "";
+  return `<script src="${WIDGET_SCRIPT_ORIGIN}${WIDGET_SCRIPT_PATH}" data-id="${widgetId}" data-lang="${lang}" data-api="${WIDGET_SCRIPT_ORIGIN}"${flow} async></script>`;
 }
 
 export const WIDGET_ELEMENT_TYPES = [
@@ -41,6 +45,10 @@ export const WIDGET_ELEMENT_TYPES = [
 export type WidgetElementType = (typeof WIDGET_ELEMENT_TYPES)[number];
 
 export type WidgetElement = { type: WidgetElementType; visible: boolean };
+
+export const QUESTION_ELEMENT_TYPES = ["questionPrompt", "questionNotice", "questionInput", "questionContinue", "questionFooter"] as const;
+export type QuestionElementType = (typeof QUESTION_ELEMENT_TYPES)[number];
+export type QuestionElement = { type: QuestionElementType; visible: boolean };
 
 /** choice = visitor picks; ru = only Russian card (ЮKassa); int = only international (Lava). */
 export type WidgetPaymentMode = "choice" | "ru" | "int";
@@ -72,6 +80,7 @@ export type WidgetConfig = {
   successUrl: string | null;
   requireName: boolean;
   elements: WidgetElement[];
+  questionElements: QuestionElement[];
   style: WidgetStyle;
   texts: Partial<Record<WidgetLocale, Partial<WidgetEditableTexts>>>;
 };
@@ -105,11 +114,6 @@ export const WIDGET_FONT_OPTIONS: { value: string; label: string }[] = [
   { value: "Roboto, Arial, sans-serif", label: "Roboto (если подключён на сайте)" },
 ];
 
-const DEFAULT_ELEMENTS: WidgetElement[] = WIDGET_ELEMENT_TYPES.map((type) => ({
-  type,
-  visible: true,
-}));
-
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return fallback;
@@ -142,23 +146,23 @@ export function normalizeHttpUrl(value: unknown): string | null {
   }
 }
 
-function normalizeElements(raw: unknown): WidgetElement[] {
-  if (!Array.isArray(raw)) return DEFAULT_ELEMENTS.map((e) => ({ ...e }));
-  const seen = new Set<WidgetElementType>();
-  const out: WidgetElement[] = [];
-  for (const item of raw) {
-    const type = (item as { type?: unknown })?.type;
-    if (typeof type !== "string" || !(WIDGET_ELEMENT_TYPES as readonly string[]).includes(type)) continue;
-    const t = type as WidgetElementType;
-    if (seen.has(t)) continue;
-    seen.add(t);
-    out.push({ type: t, visible: (item as { visible?: unknown }).visible !== false });
+function normalizeElements<T extends string>(
+  raw: unknown, types: readonly T[], required: readonly T[],
+): { type: T; visible: boolean }[] {
+  const seen = new Set<T>();
+  const out: { type: T; visible: boolean }[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const type = types.find((candidate) => candidate === item?.type);
+      if (!type || seen.has(type)) continue;
+      seen.add(type);
+      out.push({ type, visible: required.includes(type) || item?.visible !== false });
+    }
   }
-  for (const def of DEFAULT_ELEMENTS) {
-    if (!seen.has(def.type)) out.push({ ...def });
+  for (const type of types) {
+    if (!seen.has(type)) out.push({ type, visible: true });
   }
-  // Email and button are the minimum to pay.
-  return out.map((e) => (e.type === "email" || e.type === "button" ? { ...e, visible: true } : e));
+  return out;
 }
 
 function normalizeTexts(raw: unknown): WidgetConfig["texts"] {
@@ -188,7 +192,8 @@ export function normalizeWidgetConfig(raw: unknown): WidgetConfig {
     paymentMode: mode === "ru" || mode === "int" ? mode : "choice",
     successUrl: normalizeHttpUrl(r.successUrl),
     requireName: r.requireName !== false,
-    elements: normalizeElements(r.elements),
+    elements: normalizeElements(r.elements, WIDGET_ELEMENT_TYPES, ["email", "button"]),
+    questionElements: normalizeElements(r.questionElements, QUESTION_ELEMENT_TYPES, ["questionInput", "questionContinue"]),
     style: {
       background: color(s.background, d.background),
       textColor: color(s.textColor, d.textColor),
@@ -227,10 +232,15 @@ export function resolveWidgetLocale(config: WidgetConfig, requested: WidgetLocal
   if (!requested || requested === main) return main;
   const required = authoredKeys(config.texts[main]).filter((key) =>
     key !== "reminderSubject" && key !== "reminderBody" &&
-    (config.consultation || !key.startsWith("question")),
+    (!key.startsWith("question") || (config.consultation &&
+      config.questionElements.some((element) => element.type === key && element.visible))),
   );
   const entry = config.texts[requested];
-  const ok = required.every((k) => (entry?.[k] ?? "").trim().length > 0);
+  const ok = required.every((key) => {
+    const value = entry?.[key];
+    if (typeof value !== "string") return false;
+    return value.trim().length > 0 || key === "questionPrompt" || key === "questionNotice" || key === "questionFooter";
+  });
   return ok ? requested : main;
 }
 

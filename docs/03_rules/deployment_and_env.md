@@ -1,11 +1,15 @@
 ---
 id: 03_rules/deployment_and_env
 title: Deployment And Env
-version: 1.1
-updated: 2026-11-14
+version: 1.2
+updated: 2026-12-11
 depends_on: [01_foundation/tech_stack, 02_modules/infra/spec]
 code_refs: [DEPLOY.md, .vercelignore, supabase/README.md]
 ---
+
+## Источник Production
+
+GitHub `main` — ветка выпуска. См. [порядок публикации и проверку активной версии](../../DEPLOY.md#vercel-production-workflow).
 
 ## Регион серверных функций
 
