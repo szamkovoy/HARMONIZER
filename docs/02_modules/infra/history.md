@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.42
-updated: 2026-12-04
+version: 1.43
+updated: 2026-12-11
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-11 — Одна папка для настоящего сайта
+
+Повседневная работа Сергея идёт в `/Users/sergey/Desktop/HARMONIZER` на `main`. Commit & Push этой папки и есть выпуск сайта. Другое имя ветки сайт не обновляет. Несохранённые файлы во второй папке не удаляются и не публикуются, пока он сам не попросил включить их.
 
 ## 2026-12-11 — Источник Production Vercel
 

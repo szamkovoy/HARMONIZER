@@ -5,11 +5,22 @@ alwaysApply: true
 
 # Vercel Deploy
 
-## Release workflow
+Sergey works alone. He edits in Cursor chats and presses Commit & Push in `/Users/sergey/Desktop/HARMONIZER`. He sometimes edits with Codex, then still publishes from Cursor. Do not ask him to merge, pick a branch, or learn the release words. Say "настоящий сайт".
 
-Use GitHub `main` as the single source for the live HARMONIZER web app. Follow the [Production workflow in DEPLOY.md](../../DEPLOY.md#vercel-production-workflow) in Cursor and Codex.
+The live site builds only from GitHub `main`. A push of any other name does not change the site.
 
-- Before starting in another chat, check the branch, working tree and other worktrees. Changes belong to files or commits, independently of the chat in which they were made. Preserve unrelated work and carry any intended changes into the release commit.
-- When Sergey asks to publish a web change, commit the intended changes, integrate them into current `main` and push `main`. Confirm that Vercel Production tracks `main`. A push to a working branch is only a Git handoff.
-- Prefer the Git-triggered build. For an explicitly requested manual Production deployment, deploy the same committed and pushed `main` revision from a clean repository root. See `DEPLOY.md` for preflight and verification. Preview is reserved for explicit test requests.
-- Check the live alias `harmonizer-ten.vercel.app`, Production status, commit SHA and the specific changed behavior before reporting a release.
+## Everyday work
+
+- Keep this folder on `main`. If it is on another name and `main` can take the commits without a conflict, switch to `main` before committing.
+- Do not create another branch unless he explicitly says to try something separately and not put it on the site.
+- Several chats may have unsaved files. Leave another chat's unsaved files on disk. Do not delete them and do not publish them unless he asked to include that work.
+- Before publishing, the commit must contain everything already on `main` plus the work he asked to publish. Never publish an older copy over the live site.
+
+## Commit & Push, or an explicit request to publish
+
+- Commit only the intended files, on `main`, and push `main`. That push is the live site. Do not stop after pushing another branch.
+- Confirm `https://harmonizer-ten.vercel.app` serves the new `main` commit.
+- Run `npx vercel --prod --yes` only when he explicitly asks to publish without waiting, from a clean checkout of that same `main` commit at the repository root. Never from `_legacy_web` and never from `.worktrees/consultations`.
+- A separate test copy only if he explicitly asks for one.
+
+Follow the [Production workflow in DEPLOY.md](../../DEPLOY.md#vercel-production-workflow).
