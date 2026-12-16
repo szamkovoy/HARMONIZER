@@ -1,8 +1,8 @@
 ---
 id: 02_modules/practices/dependencies
 title: Practices Dependencies
-version: 1.21
-updated: 2026-11-19
+version: 1.22
+updated: 2026-12-16
 depends_on:
   [
     01_foundation/product_model,
@@ -16,11 +16,14 @@ depends_on:
 code_refs:
   [
     modules/practices/ui/PracticeCatalogScreen.tsx,
+    modules/practices/ui/useAsanaRemotePlayLauncher.ts,
+    modules/practices/i18n/practices.ts,
     modules/practices/core/catalog.ts,
     modules/practices/core/vimeo.ts,
     modules/remote-play/index.ts,
     app/(tabs)/practices.tsx,
     app/(tabs)/index.tsx,
+    app/(tabs)/day.tsx,
     app/asana-practice.tsx,
     app/breath-coherence.tsx,
     app/sacred-symbol-stream.tsx,
@@ -72,6 +75,9 @@ code_refs:
 
 - **`assistant`**  
   Серверный диалог подмешивает каталог/выбор практики (`practiceSelection.ts` — localized `name` via `getCoherenceBreathStrings` / `getPracticeCatalogStrings` + `context.user.locale`; **`route.ts`** с импортом **`@shared/assistantSelectableDurations`** — `_legacy_web/shared_core/assistantSelectableDurations.ts`, копия клиентского **`assistantSelectableDurations.ts`** — для карточки, маркеры в промптах); клиентский **`Communicator`** / **`services/communicator-client.ts`** типизирует `practicePicked` и использует общий `PracticeCard` + `launchPractice`. Детализация промптов и оркестратора — в `docs/02_modules/assistant/` (модуль `assistant` заявляет зависимость на `02_modules/practices/spec` в YAML).
+
+- **`daily_forecast`**  
+  `app/(tabs)/day.tsx` использует `getPracticeCatalog`, `PracticeCard`, `launchPractice`, `getPracticeCatalogStrings(appLocale)` и `useAsanaRemotePlayLauncher(..., "day")` для pending-карточки практики (для `kind === "yoga"` передаёт `onRemotePlay` с гейтом `asana_practices` и `remotePlayDisabled={asanaRemotePlay.busy}`). Парная запись: `docs/02_modules/daily_forecast/dependencies.md` §1.
 
 - **`communicator` / вкладка «День»**  
   `modules/communicator/ui/Communicator.tsx` импортирует `scheduleAssistantOverlayDismiss`; route-обёртки практик — `useAssistantPracticeOverlayDismiss`. `services/dayHealthContext.ts` читает `user_daily_stats` и завершённые практики дня из `DayPlan`, чтобы перед summary-веткой передать ассистенту временный контекст йоги: сколько минут/практик было сегодня и выше/ниже ли это обычной практики пользователя. Дополнительно breath results теперь вызывают `services/breathPracticeInterpretation.ts` → `POST /api/communicator/v2/practice-interpretation`: тот же `outcomeToCommunicatorPayload(...)` интерпретируется локально в results-modal через STANDARD-модель, без навигации на home/overlay communicator.

@@ -1,8 +1,8 @@
 ---
 id: 02_modules/daily_forecast/dependencies
 title: Daily_forecast Dependencies
-version: 2.24
-updated: 2026-11-22
+version: 2.25
+updated: 2026-12-16
 depends_on: [01_foundation/product_model, 02_modules/astro/spec, 02_modules/subscription/spec, 02_modules/astro/caching_strategy]
 code_refs:
   [
@@ -39,6 +39,9 @@ code_refs:
 ## 1. Зависит от
 
 - **`courses`** — `DayCourseCards` загружает и показывает полный текущий урок независимо от `DayPlan`. Данные и ближайший таймер выдачи принадлежат `CoursesProvider`, не суточному Home/DayPlan-кэшу. При доступе только к курсу на free планировщик и его prefetch не вызываются.
+
+- **`practices`** (и `remote-play` транзитивно через `useAsanaRemotePlayLauncher`)
+  - `app/(tabs)/day.tsx` импортирует `getPracticeCatalog`, `PracticeCard`, `launchPractice`, а также `getPracticeCatalogStrings(appLocale)` (строки алертов недоступности видео и ошибок ТВ) и `useAsanaRemotePlayLauncher(..., "day")` (`modules/practices/ui/useAsanaRemotePlayLauncher.ts`). Для pending-практики с `kind === "yoga"` карточка получает `onRemotePlay` (`tryRemotePlayDayPractice`, гейт `canUseFeature("asana_practices")` → `AccountGateDialog`) и `remotePlayDisabled={asanaRemotePlay.busy}`. Парная запись: `docs/02_modules/practices/dependencies.md` §2.
 
 
 - **`chakra` (локализованные подписи чакр)**

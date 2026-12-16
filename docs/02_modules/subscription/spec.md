@@ -1,8 +1,8 @@
 ---
 id: 02_modules/subscription/spec
 title: Subscription Spec
-version: 1.17
-updated: 2026-11-17
+version: 1.18
+updated: 2026-12-16
 depends_on: [01_foundation/product_model, 02_modules/i18n/spec, 04_reference/product/tier_model]
 code_refs:
   [
@@ -72,7 +72,7 @@ Tab layout дополнительно допускает «День», когд�
 - **`canUseFeature(tier, key)`** — включение ключа в `TIER_FEATURES[tier]` (список на тариф).
 - **`canUseFeatureForAccess(access, key)`** — то же с учётом trial: при `access.isTrial` ключ **`webinar_community` всегда false** (paywall как у «Навигатора»; кабинет / разовая оплата). `AccessProvider.canUseFeature` делегирует сюда.
 - **Провайдер** мемоизирует `access` и замыкает `canUseFeature` через `canUseFeatureForAccess`.
- - **Потребители UI:** главный таб (`app/(tabs)/index.tsx`) — `personal_daily_forecast`, `assistant_dialog`, `calibration`, `AccountUpsellPanel`, `AccountGateDialog`; tab layout — скрытие вкладки «День», если нет `day_planning`; вкладка «Практики» видна всем (каталог — витрина), гейт стоит на «Начать практику»/«Открыть на телефоне»/«Открыть на ТВ» внутри `PracticeCatalogScreen` (по kind: `meditations`/`breath_practices`/`asana_practices`); вкладка «День» — тот же гейт на «Начать практику» у pending `PracticeCard` (`app/(tabs)/day.tsx`); профиль — `stats`, HARMONIZER v2 reports, dev-переключатель и кнопка «Личный кабинет» в карточке доступа; экран асаны — `asana_practices`; вебинары — `webinar_community`.
+ - **Потребители UI:** главный таб (`app/(tabs)/index.tsx`) — `personal_daily_forecast`, `assistant_dialog`, `calibration`, `AccountUpsellPanel`, `AccountGateDialog`; tab layout — скрытие вкладки «День», если нет `day_planning`; вкладка «Практики» видна всем (каталог — витрина), гейт стоит на «Начать практику»/«Открыть на телефоне»/«Открыть на ТВ» внутри `PracticeCatalogScreen` (по kind: `meditations`/`breath_practices`/`asana_practices`); вкладка «День» — тот же гейт на «Начать практику»/«Открыть на телефоне»/«Открыть на ТВ» у pending `PracticeCard` (`app/(tabs)/day.tsx`); профиль — `stats`, HARMONIZER v2 reports, dev-переключатель и кнопка «Личный кабинет» в карточке доступа; экран асаны — `asana_practices`; вебинары — `webinar_community`.
 - **Параллельный контур «free / premium / trial»** для кэша и загрузки дневного контента: `modules/home/useDayContent.ts` вычисляет `AccessMode` через общий **`accessModeFromRow`** (paidAccess), `services/globalContentClient.ts` — по ответу сервера (`membership_tier` + `has_premium_access`), без вызова `getEffectiveAccess`. Ключи кэша `services/dayContentCache.ts` включают `ProductTier` (`accessTier`), который главный экран пробрасывает из `useAccess().access.tier` — смена эффективного тарифа или dev override меняет scope кэша.
 
 Серверные зеркала «есть ли платный LLM / премиум-доступ»: `_legacy_web/app/api/_utils/userModelTier.ts` (`hasPremiumLlmAccess` → делегирует `hasEffectivePremium` из paidAccess), маршруты `global-content`, `communicator/v2/dialog`, `greeting`, `recommendation-text` — выборка `membership_tier`, `trial_expires_at`, `membership_expires_at` из `users`.
