@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.44
+version: 1.45
 updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-16 — Версия 1.3.2
+
+Общая маркетинговая версия клиента поднята с `1.3.1` до `1.3.2` в `app.json`, `package.json`, корневых записях `package-lock.json` и `DEPLOY.md`. Нативные счётчики (`android.versionCode` / `ios.buildNumber`) не менялись (управляются EAS `autoIncrement`).
 
 ## 2026-12-16 — Прямой путь сначала, реле Supabase для РФ без VPN
 

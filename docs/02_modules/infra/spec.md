@@ -1,7 +1,7 @@
 ---
 id: 02_modules/infra/spec
 title: Infra Spec
-version: 1.37
+version: 1.38
 updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/app/api/_utils/supabase.ts, _legacy_web/app/api/health/route.ts, _legacy_web/app/api/supabase-relay/[...path]/route.ts, services/netPath.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, eas.json, app.json, scripts/after-store-build.mjs, scripts/prefetch-rn-ios-artifacts.mjs, DEPLOY.md, sentry.client.config.ts, supabase/README.md, supabase/functions/_shared/supabase.ts, supabase/functions/reconcile-expired-memberships/index.ts, supabase/migrations/20260710023000_reconcile_expired_memberships.sql, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260914010000_cron_invokers_hardening.sql, supabase/migrations/20260914011000_function_grants_hardening.sql, supabase/migrations/20260914012000_welcome_candidates_stable.sql, plugins/with-ios-xcode26-archive.js, patches/react-native+0.81.5.patch]
@@ -68,7 +68,7 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
 
 ## 4. Конфигурация и параметры
 
-Маркетинговая версия клиента — 1.3.1 для обеих платформ. По прямому правилу Сергея агент не запускает сборку/публикацию мобильного приложения без отдельного поручения; обычно предлагает команды Сергею. Счётчики iOS/Android раздельные и увеличиваются EAS. Привязка вебинаров курса добавлена миграцией `20261117180000`, prepared-тест не активируется.
+Маркетинговая версия клиента — 1.3.2 для обеих платформ. По прямому правилу Сергея агент не запускает сборку/публикацию мобильного приложения без отдельного поручения; обычно предлагает команды Сергею. Счётчики iOS/Android раздельные и увеличиваются EAS. Привязка вебинаров курса добавлена миграцией `20261117180000`, prepared-тест не активируется.
 
 Миграции `20261117160000`/`20261117160100` добавляют изолированные course grants и неактивный контент пилота. `course_tests_due_every_minute` делает SQL precheck и вызывает защищённый `/api/cron/course-tests` через pg_net только при наступившем активном тесте; использует существующий `precompute_global_cron_secret`. Prepared-тест не создаёт HTTP/писем. Обычный course runner включён в существующий cron автоматизаций.
 

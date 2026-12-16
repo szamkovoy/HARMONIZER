@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.154
+version: 3.155
 updated: 2026-12-16
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-16 — Маркетинговая версия клиента обновлена с `1.3.1` до `1.3.2` (`app.json`, `package.json`, `package-lock.json`, `DEPLOY.md`; `versionCode`/`buildNumber` без изменений). `infra/spec.md`, `infra/history.md`.
 - 2026-12-16 — Уточнена парная зависимость `daily_forecast` ↔ `practices` (импорты `useAsanaRemotePlayLauncher` и `getPracticeCatalogStrings` в `app/(tabs)/day.tsx`) и гейт `asana_practices` для «Открыть на ТВ» на вкладке «День». `MAP.md`, `daily_forecast/dependencies.md`, `practices/dependencies.md`, `subscription/spec.md`.
 - 2026-12-16 — Вкладка «День»: у предложенной асаны есть «Открыть на ТВ», как в каталоге. `app/(tabs)/day.tsx`, `practices/spec.md`, `daily_forecast/spec.md`, `docs/remote-play/README.md`.
 - 2026-12-16 — Уточнена документация прямого API-origin и Supabase relay: добавлены точки входа в `MAP.md`, парные зависимости (`infra`/`profile`/`communicator`), контракт `getCommunicatorApiBaseUrl()` (`communicator/spec.md`, `communicator/history.md`), вызов `onAppForeground`/`relayed` (`profile/spec.md`) и детали `services/netPath.ts`, `GET /api/health`, `/api/supabase-relay/*` (методы, коды, `1xx–4xx`, `maxDuration = 60`, регион `dub1`, env) в `infra/spec.md`.
