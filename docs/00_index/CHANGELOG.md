@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.156
+version: 3.157
 updated: 2026-12-16
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-16 — Уточнены контракты после правки реле Supabase и cold start: сигнатура `recoverAuthSessionFromPersistedStorageWithRetries(canRecover?)`, защита `clearPersistedAuthSession`, игнорирование позднего пустого `INITIAL_SESSION` при safety-снимке, событие `auth:bootstrap_recovery_failed`, `timeoutMs` в `supabase:request_start`, внешний abort без пометки пути мёртвым, контракт `waitForSupabasePath()` / `502` при обрыве тела токена и полный парный список импортов `services/netPath.ts`. `infra/spec.md`, `infra/dependencies.md`, `profile/spec.md`, `profile/dependencies.md`.
 - 2026-12-16 — Реле Supabase отправляет распакованный JSON с корректными заголовками. Первый запрос токена дожидается выбора пути, восстановление сессии выполняется без параллельных запусков. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
 - 2026-12-16 — Маркетинговая версия клиента обновлена с `1.3.1` до `1.3.2` (`app.json`, `package.json`, `package-lock.json`, `DEPLOY.md`; `versionCode`/`buildNumber` без изменений). `infra/spec.md`, `infra/history.md`.
 - 2026-12-16 — Уточнена парная зависимость `daily_forecast` ↔ `practices` (импорты `useAsanaRemotePlayLauncher` и `getPracticeCatalogStrings` в `app/(tabs)/day.tsx`) и гейт `asana_practices` для «Открыть на ТВ» на вкладке «День». `MAP.md`, `daily_forecast/dependencies.md`, `practices/dependencies.md`, `subscription/spec.md`.

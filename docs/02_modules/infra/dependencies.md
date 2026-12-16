@@ -1,7 +1,7 @@
 ---
 id: 02_modules/infra/dependencies
 title: Infra Dependencies
-version: 1.13
+version: 1.14
 updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/app/api/health/route.ts, _legacy_web/app/api/supabase-relay/[...path]/route.ts, services/netPath.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md]
@@ -41,7 +41,7 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
   Маршруты `_legacy_web/app/api/calibration/*`, `supabase/functions/auto-calibrate`; требуют сервисных ключей и защищённых миграций (в т.ч. RLS).
 
 - **`profile`**, **`daily_forecast`**, **`assistant`**, **`communicator`**, **`practices`**, **`bindu`**, **`audio`**, **`biofeedback`**, **`subscription`**  
-  Читают `EXPO_PUBLIC_*` URL/ключи, ходят на задеплоенный Next API, используют Supabase клиент схемы из `supabase/migrations`. Дополнительно `profile` (`modules/auth/AuthProvider.tsx` → `onAppForeground`; `AuthProvider` и `services/supabase.ts` → `waitForSupabasePath` перед чтением `users` и запросом токена) и `communicator` (`services/communicatorConfig.ts` → `getDirectApiOrigin`) опираются на `services/netPath.ts`, `GET /api/health` и `/api/supabase-relay/*`. Для daily dialog v3 особенно критичны серверные env `AI_MODEL_STANDARD`, `AI_MODEL_PREMIUM`, `AI_MODEL_FALLBACK`, `MAX_DIALOG_LENGTH` и наличие prompt `dialog_system_v3`; любое изменение `.vercelignore`, корневых путей трейсинга или базового URL API затрагивает всех потребителей.
+  Читают `EXPO_PUBLIC_*` URL/ключи, ходят на задеплоенный Next API, используют Supabase клиент схемы из `supabase/migrations`. Дополнительно `profile` (`modules/auth/AuthProvider.tsx` → `onAppForeground`, `waitForSupabasePath`, `shouldRelaySupabase`, `getSupabaseRelayBaseUrl`; `services/supabase.ts` → `ensureNetPathProbed`, `waitForSupabasePath`, `rewriteSupabaseUrl`, `markSupabaseFetchFailed`/`markSupabaseFetchSucceeded`) и `communicator` (`services/communicatorConfig.ts` → `getDirectApiOrigin`) опираются на `services/netPath.ts`, `GET /api/health` и `/api/supabase-relay/*`. Для daily dialog v3 особенно критичны серверные env `AI_MODEL_STANDARD`, `AI_MODEL_PREMIUM`, `AI_MODEL_FALLBACK`, `MAX_DIALOG_LENGTH` и наличие prompt `dialog_system_v3`; любое изменение `.vercelignore`, корневых путей трейсинга или базового URL API затрагивает всех потребителей.
 
 - **`webinars`**, **`author_presence`**  
   В `MAP.md` помечены как зависящие от `infra` и `subscription`; для `author_presence` это теперь не только общий Supabase/storage слой, но и фактические infra entry points: server-side stories processing в `_legacy_web` и edge cleanup `cleanup-expired-stories`.
