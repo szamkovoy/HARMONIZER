@@ -25,6 +25,7 @@ import { hydrateAppLocale } from "@/modules/i18n";
 import { resetLocationPermissionAutoPrompt } from "@/modules/location/acquireAndPersistUserCoordinates";
 import { saveCachedUserCoords } from "@/modules/location/userLocationProfileCache";
 import { rememberSupabaseSession, readPersistedAuthSessionFromStorage, requireSupabase } from "@/services/supabase";
+import { onAppForeground } from "@/services/netPath";
 import { recoverAuthSessionFromPersistedStorageWithRetries } from "./bootstrapRecoverSession";
 import { rewriteAuthNetworkError } from "./authNetworkErrors";
 import {
@@ -407,6 +408,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const appStateSub = AppState.addEventListener("change", (state) => {
       if (cancelled || !initialSessionReady) return;
       if (state === "active") {
+        // Пользователь мог включить/выключить VPN — перепробить прямые пути.
+        onAppForeground();
         if (sessionRef.current) {
           safeStartAutoRefresh();
         } else {

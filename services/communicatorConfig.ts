@@ -1,9 +1,19 @@
+import { getDirectApiOrigin } from "./netPath";
+
 /**
  * Базовый URL развёрнутого API с маршрутами новой архитектуры
  * (`/api/communicator/v2/*`, `/api/calibration/*`, `/api/astro/*`)
  * (например Next.js из `_legacy_web` на Vercel).
+ *
+ * Сначала прямой Vercel-origin, если он подтверждён пробой (`services/netPath.ts`):
+ * зарубежные пользователи и VPN ходят в API напрямую, минуя REG.RU-прокси.
+ * Иначе (РФ без VPN, состояние «неизвестно» на старте) — РФ-прокси
+ * `EXPO_PUBLIC_COMMUNICATOR_API_URL`, как до этого изменения.
  */
 export function getCommunicatorApiBaseUrl(): string {
+  const direct = getDirectApiOrigin();
+  if (direct) return direct;
+
   const raw = (
     process.env.EXPO_PUBLIC_COMMUNICATOR_API_URL ??
     process.env.EXPO_PUBLIC_BACKEND_API_URL ??

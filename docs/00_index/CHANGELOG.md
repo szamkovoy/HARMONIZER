@@ -1,14 +1,15 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.150
-updated: 2026-12-11
+version: 3.151
+updated: 2026-12-16
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-16 — РФ без VPN: прямой путь сначала (Vercel/Supabase напрямую для зарубежных и VPN), при душении Cloudflare Supabase-запросы SDK идут через `/api/supabase-relay/*`; cold start больше не висит 2–4 минуты. `services/netPath.ts`, `AUTH_FETCH_TIMEOUT_MS` 15→8 с. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
 - 2026-12-11 — Повседневная папка Cursor стоит на `main`. Commit & Push отсюда обновляет настоящий сайт. Вторая папка кодекса не затирается и сама на сайт не попадает.
 - 2026-12-11 — В рабочую ветку возвращены переключатель «Вопрос / Оплата», возобновление долгой загрузки и плеер голосового вопроса. Правила выпуска описывают один источник Production — коммиты в `main`.
 - 2026-12-10 — Виджет «Книга» для лендингов: оплата на email открывает книгу в Гармонизаторе у того же аккаунта. Миграция `20261209230850`. `account_web/spec.md`, `book/spec.md`.

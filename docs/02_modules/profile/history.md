@@ -1,11 +1,15 @@
 ---
 id: 02_modules/profile/history
 title: Profile History
-version: 1.52
-updated: 2026-12-04
+version: 1.53
+updated: 2026-12-16
 depends_on: [01_foundation/architecture, 02_modules/subscription/spec, 02_modules/astro/spec]
 code_refs: [modules/auth/AuthProvider.tsx, modules/auth/bootstrapRecoverSession.ts, app/onboarding.tsx, app/(tabs)/profile.tsx, modules/profile/core/localeRebuild.ts, modules/profile/ui/LocaleRebuildModal.tsx, modules/profile/core/periodPresets.ts, modules/profile/core/rangeTrendChart.ts, modules/profile/i18n/profile.ts, modules/profile/ui/PeriodSelector.tsx, modules/profile/ui/ProfileEmptyState.tsx, modules/profile/ui/ProfileReportCard.tsx, modules/profile/ui/ProfileReports.tsx, modules/profile/ui/RangeTrendChart.tsx, services/profileReports.ts, modules/home/ui/NatalBirthDataModal.tsx, modules/onboarding/birthDateFormat.ts, modules/onboarding/MaskedTextInput.tsx, services/homeDayContentReloadRequest.ts, services/localeDayContentEnsure.ts]
 ---
+
+## 2026-12-16 — Supabase через реле при душении Cloudflare из РФ
+
+Cold start без VPN на РФ-операторах висел 2–4 минуты на шагах «Возвращаем вас в приложение» / «Подтягиваем ваши настройки» и заканчивался экраном «Добро пожаловать»; `*.supabase.co` стоит за Cloudflare, который отдельные операторы душат (с VPN всё мгновенно; API через REG.RU-прокси при этом работает). `loggedSupabaseFetch` теперь через `services/netPath.ts` переписывает прямые URL Supabase на `<api-origin>/api/supabase-relay/*`, когда прямой путь мёртв (проба или сетевой сбой прямого запроса); успех прямого запроса возвращает путь к прямому. `AUTH_FETCH_TIMEOUT_MS` 15 с → 8 с: ретрай SDK (~200 мс) уходит через реле и не растягивает bootstrap. Возврат из фона (`AppState` active → `onAppForeground`) перепробивает пути — переключение VPN подхватывается. Детали схемы — `infra/spec.md`, `infra/history.md` (2026-12-16).
 
 ## 2026-12-04 — Имя в русской рассылке
 

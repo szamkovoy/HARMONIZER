@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.43
-updated: 2026-12-11
+version: 1.44
+updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-16 — Прямой путь сначала, реле Supabase для РФ без VPN
+
+Две новые сущности против душения Cloudflare (за ним стоит `*.supabase.co`) на РФ-операторах: cold start без VPN висел 2–4 минуты на шагах «Возвращаем вас в приложение» / «Подтягиваем ваши настройки» и заканчивался экраном «Добро пожаловать»; сторис и видео не грузились при живом API через REG.RU-прокси; с VPN всё работало мгновенно. `services/netPath.ts` пробит прямые пути (Vercel `/api/health`, Supabase `/auth/v1/health`, 2.5 с): живые (зарубежные, VPN) → API-клиенты идут на Vercel напрямую (`EXPO_PUBLIC_API_DIRECT_URL`, по умолчанию harmonizer-ten.vercel.app), минуя REG.RU-прокси, Supabase — напрямую; мёртвые (РФ без VPN) → API через REG.RU-прокси, Supabase-запросы SDK через `_legacy_web/app/api/supabase-relay/[...path]/route.ts` (только auth/rest/storage, `apikey` обязателен, no-store, таймаут 45 с; Vercel→Supabase из США). `AUTH_FETCH_TIMEOUT_MS` 15 с → 8 с: ретрай SDK (~200 мс) уходит через реле, а не растягивает cold start. Реактивная пометка мёртвого пути по сетевому сбою прямого запроса; возврат из фона — перепроба (переключение VPN). Realtime (wss) и storage-URL в `<Image>` пока не релеятся (фаза 2). Тесты: `services/netPath.test.ts`, `_legacy_web/app/api/supabase-relay/[...path]/route.test.ts`.
 
 ## 2026-12-11 — Одна папка для настоящего сайта
 

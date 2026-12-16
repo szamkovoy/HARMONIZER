@@ -25,6 +25,12 @@ import { createClient, type Session, SupabaseClient } from "@supabase/supabase-j
 import { Platform } from "react-native";
 import type { Database } from "./supabase-types";
 import { logRuntimeEvent } from "./runtimeDiagnostics";
+import {
+  ensureNetPathProbed,
+  markSupabaseFetchFailed,
+  markSupabaseFetchSucceeded,
+  rewriteSupabaseUrl,
+} from "./netPath";
 
 const EXPO_SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const EXPO_SB_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
@@ -433,13 +439,16 @@ function requestMethod(input: SupabaseFetchInput, init?: RequestInit): string {
  * and block the Supabase SDK's internal session lock, preventing
  * onAuthStateChange from emitting INITIAL_SESSION. Aborting the fetch lets the
  * SDK treat the failure as transient and fall back to the stored session.
+ * 8 s (было 15 с): при душении Cloudflare из РФ каждая попытка refresh больше
+ * не растягивает cold start — SDK ретраит уже через ~200 мс, и к этому моменту
+ * `services/netPath.ts` успевает переключить путь на relay (см. 2026-12-16).
  *
  * `/auth/v1/otp` gets its own shorter abort: on Android the response (HTTP 200,
  * 2-byte body) can be delivered by the gateway while the JS promise never
  * settles, so the wizard stays on «Отправляется…» after the letter is sent.
  * `requestEmailOtpCode` treats that abort as "open the code screen".
  */
-const AUTH_FETCH_TIMEOUT_MS = 15_000;
+const AUTH_FETCH_TIMEOUT_MS = 8_000;
 const AUTH_OTP_FETCH_TIMEOUT_MS = 10_000;
 
 async function loggedSupabaseFetch(
@@ -449,6 +458,23 @@ async function loggedSupabaseFetch(
   const url = requestUrl(input as SupabaseFetchInput);
   const method = requestMethod(input as SupabaseFetchInput, init);
   const startedAt = Date.now();
+
+  // РФ-сети могут душить прямые соединения к *.supabase.co (Cloudflare):
+  // мёртвый прямой путь → переписываем URL на relay через наш API-origin.
+  const targetUrl = rewriteSupabaseUrl(url);
+  const relayed = targetUrl !== url;
+  let effectiveInput: URL | RequestInfo = input;
+  if (relayed) {
+    if (typeof input === "string" || typeof URL !== "undefined" && input instanceof URL) {
+      effectiveInput = targetUrl;
+    } else if (typeof Request !== "undefined" && input instanceof Request) {
+      try {
+        effectiveInput = new Request(targetUrl, input);
+      } catch {
+        effectiveInput = input;
+      }
+    }
+  }
 
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
   const abortMs = url.includes("/auth/v1/otp")
@@ -462,29 +488,34 @@ async function loggedSupabaseFetch(
     init = { ...init, signal: controller.signal };
   }
 
-  logRuntimeEvent("supabase:request_start", { method, url }, "debug");
+  logRuntimeEvent("supabase:request_start", { method, url, relayed }, "debug");
   if (__DEV__) {
     // eslint-disable-next-line no-console
-    console.log("[supabase] fetch", method, url);
+    console.log("[supabase] fetch", method, url, relayed ? "(relay)" : "");
   }
   try {
-    const response = await fetch(input as RequestInfo, init);
+    const response = await fetch(effectiveInput as RequestInfo, init);
     logRuntimeEvent(
       "supabase:request_end",
-      { method, url, status: response.status, durationMs: Date.now() - startedAt },
+      { method, url, status: response.status, durationMs: Date.now() - startedAt, relayed },
       response.ok ? "debug" : "warn",
     );
+    // Прямой запрос прошёл — путь к Supabase жив (реле не нужен).
+    if (!relayed) markSupabaseFetchSucceeded();
     return response;
   } catch (error) {
     logRuntimeEvent(
       "supabase:request_failed",
-      { method, url, durationMs: Date.now() - startedAt, message: error instanceof Error ? error.message : String(error) },
+      { method, url, durationMs: Date.now() - startedAt, message: error instanceof Error ? error.message : String(error), relayed },
       "warn",
     );
     if (__DEV__) {
       // eslint-disable-next-line no-console
       console.warn("[supabase] fetch failed", method, url, error instanceof Error ? error.message : String(error));
     }
+    // Сетевой сбой прямого запроса — чаще всего душение Cloudflare из РФ:
+    // помечаем путь мёртвым, следующие запросы уйдут через relay.
+    if (!relayed) markSupabaseFetchFailed();
     throw error;
   } finally {
     if (abortTimer !== undefined) clearTimeout(abortTimer);
@@ -496,6 +527,9 @@ function createSupabaseClient(): SupabaseClient<Database> | null {
     return null;
   }
   assertExpoPublicSupabaseUrl(EXPO_SB_URL);
+  // До первого fetch SDK (cold-start refresh) стартуем пробу путей: если прямой
+  // путь мёртв, ретрай SDK через ~200 мс уже уйдёт через relay.
+  ensureNetPathProbed();
   return createClient<Database>(EXPO_SB_URL, EXPO_SB_KEY, {
     global: {
       fetch: loggedSupabaseFetch as typeof fetch,

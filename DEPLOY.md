@@ -67,6 +67,16 @@ Since 2026-10-07 the proxy forwards the visitor address as `X-Harmonizer-Client-
 
 `deploy/reg-ru-harmonizer-proxy.conf` is a nginx snippet for a VPS only. It is not installed here.
 
+### Direct-first API origin + Supabase relay (2026-12-16)
+
+`*.supabase.co` sits behind Cloudflare, which some Russian consumer networks throttle (observed 2026-12-16: direct phone requests to auth/REST hang for minutes while Supabase itself answers instantly and the same phone reaches this proxy in seconds; with VPN everything works). The mobile app therefore probes both direct paths at startup (`services/netPath.ts`, 2.5 s probes: `GET /api/health` on Vercel and `GET /auth/v1/health` on Supabase; any HTTP answer = alive):
+
+- **Foreign users and VPN users:** direct paths answer → the API goes straight to `EXPO_PUBLIC_API_DIRECT_URL` (Vercel, bypassing the REG.RU proxy entirely — also faster for them), Supabase goes direct. The proxy is not used at all.
+- **Russia without VPN:** the direct Supabase path is marked dead (probe, or reactively by a failed direct request) → Supabase SDK traffic is rewritten to `<api-origin>/api/supabase-relay/*` (`_legacy_web/app/api/supabase-relay/[...path]/route.ts`, only `/auth/v1/*` `/rest/v1/*` `/storage/v1/*`, `apikey` required, no-store). Vercel reaches Supabase from the US, outside the throttled operator network. The API origin stays on `harmonizer.zamkovoi.yoga` while the direct Vercel probe fails.
+- Unknown state (before the probe) = previous behavior: API via the REG.RU proxy, Supabase direct. Returning to the foreground re-probes, so toggling VPN is picked up immediately. Auth refresh abort was cut 15 s → 8 s so an SDK retry (~200 ms later) rides the relay instead of stretching the cold start.
+
+Not relayed (phase-2 candidates, see `docs/04_workspace/open_questions.md`): Realtime websockets and storage URLs consumed directly by `<Image>` (story avatars, media) — on throttled networks those may still lag while all JSON/auth traffic works. The server relay needs no new env; it reads `SUPABASE_URL` (already set on Vercel).
+
 Rollback: in the Vercel project add `harmonizer.zamkovoi.yoga` again and wait until it has a certificate, then restore CNAME `harmonizer` → `30e747ace3367cc1.vercel-dns-017.com.` and delete the A/AAAA. Until that certificate exists, do not switch DNS back.
 
 Store builds wait until a phone in Russia opens `https://harmonizer.zamkovoi.yoga/admin/login` in a few seconds without VPN. Some resolvers keep the old CNAME for up to an hour after the switch (TTL was 3600). The origin string in EAS is already `https://harmonizer.zamkovoi.yoga`.
@@ -195,7 +205,8 @@ Required EAS **production** (and usually **preview**) client vars:
 
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- `EXPO_PUBLIC_COMMUNICATOR_API_URL` — public API origin, no `/api` suffix. Production value is `https://harmonizer.zamkovoi.yoga` (not `*.vercel.app`, which is blocked in Russia). Baked in at build time: a new store binary is required after changing it.
+- `EXPO_PUBLIC_COMMUNICATOR_API_URL` — public API origin, no `/api` suffix. Production value is `https://harmonizer.zamkovoi.yoga` (not `*.vercel.app`, which is blocked in Russia). Baked in at build time: a new store binary is required after changing it. Used as the **relay** origin when the direct Vercel path is unreachable (see “Direct-first API origin + Supabase relay” in the Russia proxy section).
+- `EXPO_PUBLIC_API_DIRECT_URL` — direct Vercel origin the app probes and uses for the API when reachable (foreign + VPN users bypass the REG.RU proxy entirely). Default if unset: `https://harmonizer-ten.vercel.app`.
 - `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` — Android maps
 - `GOOGLE_SERVICES_JSON` — EAS file secret for FCM (+ Firebase App Check on Android)
 - `GOOGLE_SERVICES_PLIST` — EAS file secret for iOS Firebase App Check (`GoogleService-Info.plist`)
