@@ -112,4 +112,19 @@ describe("recoverAuthSessionFromPersistedStorageWithRetries", () => {
     await expect(promise).resolves.toBeNull();
     expect(setSession).not.toHaveBeenCalled();
   });
+
+  it("stops recovery retries once the bootstrap deadline has passed", async () => {
+    let active = true;
+    readPersistedAuthSessionFromStorageMock.mockResolvedValue(makeSession("refresh-a"));
+    setSession.mockImplementation(async () => {
+      active = false;
+      return { data: { session: null }, error: new Error("Network request failed") };
+    });
+
+    const promise = recoverAuthSessionFromPersistedStorageWithRetries(() => active);
+    await vi.runAllTimersAsync();
+    await expect(promise).resolves.toBeNull();
+    expect(setSession).toHaveBeenCalledTimes(1);
+    expect(clearPersistedAuthSessionMock).not.toHaveBeenCalled();
+  });
 });

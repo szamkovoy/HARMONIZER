@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.155
+version: 3.156
 updated: 2026-12-16
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-16 — Реле Supabase отправляет распакованный JSON с корректными заголовками. Первый запрос токена дожидается выбора пути, восстановление сессии выполняется без параллельных запусков. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
 - 2026-12-16 — Маркетинговая версия клиента обновлена с `1.3.1` до `1.3.2` (`app.json`, `package.json`, `package-lock.json`, `DEPLOY.md`; `versionCode`/`buildNumber` без изменений). `infra/spec.md`, `infra/history.md`.
 - 2026-12-16 — Уточнена парная зависимость `daily_forecast` ↔ `practices` (импорты `useAsanaRemotePlayLauncher` и `getPracticeCatalogStrings` в `app/(tabs)/day.tsx`) и гейт `asana_practices` для «Открыть на ТВ» на вкладке «День». `MAP.md`, `daily_forecast/dependencies.md`, `practices/dependencies.md`, `subscription/spec.md`.
 - 2026-12-16 — Вкладка «День»: у предложенной асаны есть «Открыть на ТВ», как в каталоге. `app/(tabs)/day.tsx`, `practices/spec.md`, `daily_forecast/spec.md`, `docs/remote-play/README.md`.

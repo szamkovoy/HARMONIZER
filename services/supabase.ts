@@ -30,6 +30,7 @@ import {
   markSupabaseFetchFailed,
   markSupabaseFetchSucceeded,
   rewriteSupabaseUrl,
+  waitForSupabasePath,
 } from "./netPath";
 
 const EXPO_SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
@@ -359,54 +360,26 @@ export async function getSupabaseSessionSnapshot(options?: { allowExpired?: bool
   return null;
 }
 
-const REFRESH_RETRY_DELAY_MS = 400;
+let accessSessionLookupInFlight: Promise<Session> | null = null;
 
 export async function getSupabaseAccessSession(): Promise<Session> {
   const snapshot = await getSupabaseSessionSnapshot();
   if (snapshot) return snapshot;
 
-  // Snapshot пустой/протухший — упреждающий refresh, иначе запросы с устаревшим
-  // JWT получают 401 (кнопка «Личный кабинет» после долгого фона и т.п.).
-  // Одна повторная попытка: первый refresh часто падает на пробуждении радио,
-  // а следующий через доли секунды уже проходит.
-  let refreshed = await refreshAccessSessionOnce();
-  if (!refreshed) {
-    await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
-    refreshed = await refreshAccessSessionOnce();
-  }
-  if (refreshed) return refreshed;
-
-  // Refresh не вышел. SDK-сессия годится только пока access token ещё живой:
-  // протухший JWT даёт 401, а клиент книги принимал это за «покупки нет».
-  const { data, error } = await requireSupabase().auth.getSession();
-  if (error) throw error;
-  rememberSupabaseSession(data.session ?? null);
-  if (sessionHasUsableAccessToken(data.session)) {
-    return data.session;
-  }
-  throw new Error("Нужна авторизация Supabase.");
-}
-
-/**
- * Один refresh за раз — иначе параллельные вызовы сжигают single-use refresh
- * token и SDK эмитит SIGNED_OUT. Возвращает свежую сессию или null, если refresh
- * не удался (транзиентная сеть / refresh token отозван).
- */
-let accessSessionRefreshInFlight: Promise<Session | null> | null = null;
-
-async function refreshAccessSessionOnce(): Promise<Session | null> {
-  if (accessSessionRefreshInFlight) return accessSessionRefreshInFlight;
-  accessSessionRefreshInFlight = (async () => {
-    const { data, error } = await requireSupabase().auth.refreshSession();
-    if (error || !data.session?.access_token || !data.session.user?.id) return null;
-    rememberSupabaseSession(data.session);
-    return data.session;
-  })()
-    .catch(() => null)
-    .finally(() => {
-      accessSessionRefreshInFlight = null;
+  if (!accessSessionLookupInFlight) {
+    // getSession waits for the SDK lock and reuses a token another caller just
+    // rotated. refreshSession() can rotate it again even if it is already fresh.
+    accessSessionLookupInFlight = (async () => {
+      const { data, error } = await requireSupabase().auth.getSession();
+      if (error) throw error;
+      rememberSupabaseSession(data.session);
+      if (sessionHasUsableAccessToken(data.session)) return data.session;
+      throw new Error("Нужна авторизация Supabase.");
+    })().finally(() => {
+      accessSessionLookupInFlight = null;
     });
-  return accessSessionRefreshInFlight;
+  }
+  return accessSessionLookupInFlight;
 }
 
 export async function getSupabaseAccessToken(): Promise<string> {
@@ -439,9 +412,6 @@ function requestMethod(input: SupabaseFetchInput, init?: RequestInit): string {
  * and block the Supabase SDK's internal session lock, preventing
  * onAuthStateChange from emitting INITIAL_SESSION. Aborting the fetch lets the
  * SDK treat the failure as transient and fall back to the stored session.
- * 8 s (было 15 с): при душении Cloudflare из РФ каждая попытка refresh больше
- * не растягивает cold start — SDK ретраит уже через ~200 мс, и к этому моменту
- * `services/netPath.ts` успевает переключить путь на relay (см. 2026-12-16).
  *
  * `/auth/v1/otp` gets its own shorter abort: on Android the response (HTTP 200,
  * 2-byte body) can be delivered by the gateway while the JS promise never
@@ -449,6 +419,7 @@ function requestMethod(input: SupabaseFetchInput, init?: RequestInit): string {
  * `requestEmailOtpCode` treats that abort as "open the code screen".
  */
 const AUTH_FETCH_TIMEOUT_MS = 8_000;
+const AUTH_RELAY_FETCH_TIMEOUT_MS = 22_000;
 const AUTH_OTP_FETCH_TIMEOUT_MS = 10_000;
 
 async function loggedSupabaseFetch(
@@ -457,12 +428,18 @@ async function loggedSupabaseFetch(
 ): Promise<Response> {
   const url = requestUrl(input as SupabaseFetchInput);
   const method = requestMethod(input as SupabaseFetchInput, init);
+  const logUrl = url.split("?", 1)[0];
+  const isTokenRequest = logUrl.endsWith("/auth/v1/token");
+  if (isTokenRequest) {
+    const pathProbe = waitForSupabasePath();
+    if (pathProbe) await pathProbe;
+  }
   const startedAt = Date.now();
 
   // РФ-сети могут душить прямые соединения к *.supabase.co (Cloudflare):
   // мёртвый прямой путь → переписываем URL на relay через наш API-origin.
   const targetUrl = rewriteSupabaseUrl(url);
-  const relayed = targetUrl !== url;
+  let relayed = targetUrl !== url;
   let effectiveInput: URL | RequestInfo = input;
   if (relayed) {
     if (typeof input === "string" || typeof URL !== "undefined" && input instanceof URL) {
@@ -471,33 +448,44 @@ async function loggedSupabaseFetch(
       try {
         effectiveInput = new Request(targetUrl, input);
       } catch {
-        effectiveInput = input;
+        relayed = false;
       }
     }
   }
 
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
-  const abortMs = url.includes("/auth/v1/otp")
+  const abortMs = logUrl.endsWith("/auth/v1/otp")
     ? AUTH_OTP_FETCH_TIMEOUT_MS
-    : url.includes("/auth/v1/token")
-      ? AUTH_FETCH_TIMEOUT_MS
+    : isTokenRequest
+      ? (relayed ? AUTH_RELAY_FETCH_TIMEOUT_MS : AUTH_FETCH_TIMEOUT_MS)
       : 0;
+  let timeout: Promise<never> | undefined;
   if (abortMs > 0 && !init?.signal) {
     const controller = new AbortController();
-    abortTimer = setTimeout(() => controller.abort(), abortMs);
+    timeout = new Promise((_, reject) => {
+      abortTimer = setTimeout(() => {
+        const error = new Error("Aborted");
+        error.name = "AbortError";
+        reject(error);
+        controller.abort();
+      }, abortMs);
+    });
     init = { ...init, signal: controller.signal };
   }
 
-  logRuntimeEvent("supabase:request_start", { method, url, relayed }, "debug");
-  if (__DEV__) {
-    // eslint-disable-next-line no-console
-    console.log("[supabase] fetch", method, url, relayed ? "(relay)" : "");
-  }
+  logRuntimeEvent("supabase:request_start", { method, url: logUrl, relayed, timeoutMs: abortMs || undefined }, "debug");
   try {
-    const response = await fetch(effectiveInput as RequestInfo, init);
+    const request = (async () => {
+      const response = await fetch(effectiveInput as RequestInfo, init);
+      // A token response is useful only when its body can be read. GoTrue
+      // receives the original response and still owns JSON/error handling.
+      if (isTokenRequest) await response.clone().text();
+      return response;
+    })();
+    const response = await (timeout ? Promise.race([request, timeout]) : request);
     logRuntimeEvent(
       "supabase:request_end",
-      { method, url, status: response.status, durationMs: Date.now() - startedAt, relayed },
+      { method, url: logUrl, status: response.status, durationMs: Date.now() - startedAt, relayed },
       response.ok ? "debug" : "warn",
     );
     // Прямой запрос прошёл — путь к Supabase жив (реле не нужен).
@@ -506,16 +494,12 @@ async function loggedSupabaseFetch(
   } catch (error) {
     logRuntimeEvent(
       "supabase:request_failed",
-      { method, url, durationMs: Date.now() - startedAt, message: error instanceof Error ? error.message : String(error), relayed },
+      { method, url: logUrl, durationMs: Date.now() - startedAt, message: error instanceof Error ? error.message : String(error), relayed },
       "warn",
     );
-    if (__DEV__) {
-      // eslint-disable-next-line no-console
-      console.warn("[supabase] fetch failed", method, url, error instanceof Error ? error.message : String(error));
-    }
     // Сетевой сбой прямого запроса — чаще всего душение Cloudflare из РФ:
     // помечаем путь мёртвым, следующие запросы уйдут через relay.
-    if (!relayed) markSupabaseFetchFailed();
+    if (!relayed && (timeout || !init?.signal?.aborted)) markSupabaseFetchFailed();
     throw error;
   } finally {
     if (abortTimer !== undefined) clearTimeout(abortTimer);
@@ -527,8 +511,7 @@ function createSupabaseClient(): SupabaseClient<Database> | null {
     return null;
   }
   assertExpoPublicSupabaseUrl(EXPO_SB_URL);
-  // До первого fetch SDK (cold-start refresh) стартуем пробу путей: если прямой
-  // путь мёртв, ретрай SDK через ~200 мс уже уйдёт через relay.
+  // Start probing before the SDK has read the stored session.
   ensureNetPathProbed();
   return createClient<Database>(EXPO_SB_URL, EXPO_SB_KEY, {
     global: {

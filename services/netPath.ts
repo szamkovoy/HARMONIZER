@@ -14,10 +14,10 @@
  *   прокси не используется вовсе.
  * - РФ без VPN: прямой путь мёртв → API идёт через REG.RU-прокси
  *   (`EXPO_PUBLIC_COMMUNICATOR_API_URL`), а Supabase-запросы SDK переписываются
- *   на `<api-origin>/api/supabase-relay/*` (Vercel ходит к Supabase из США,
- *   не через душимую сеть оператора).
- * - Состояние «неизвестно» (старт до пробы) = сегодняшнее поведение: API через
- *   REG.RU-прокси, Supabase напрямую.
+ *   на `<api-origin>/api/supabase-relay/*` (Vercel обращается к Supabase
+ *   вне сети мобильного оператора).
+ * - Пока пути неизвестны, обычные запросы сохраняют прежний маршрут.
+ *   Запрос токена и первое чтение профиля дожидаются только пробы Supabase.
  * - Прямой Supabase дополнительно помечается мёртвым реактивно — по факту
  *   сетевого сбоя прямого запроса (замедление не 100%, проба может выиграть
  *   лотерею соединений, а рабочий запрос — проиграть). Возврат из фона —
@@ -56,6 +56,7 @@ let apiDirect: PathState = { health: "unknown", checkedAtMs: 0 };
 let sbDirect: PathState = { health: "unknown", checkedAtMs: 0 };
 
 let probeInFlight: Promise<void> | null = null;
+let supabaseProbeInFlight: Promise<void> | null = null;
 let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
 function isStale(state: PathState): boolean {
@@ -66,36 +67,50 @@ function isStale(state: PathState): boolean {
 
 async function probeUrl(url: string): Promise<boolean> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await fetch(url, {
-      method: "GET",
-      signal: controller.signal,
-      // Никаких пользовательских заголовков: любой HTTP-ответ = путь жив.
+    const request = fetch(url, { method: "GET", signal: controller.signal });
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(null);
+        controller.abort();
+      }, PROBE_TIMEOUT_MS);
     });
-    return res.status > 0 && res.status < 500;
+    const res = await Promise.race([request, timeout]);
+    return res !== null && res.status > 0 && res.status < 500;
   } catch {
     return false;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
 function probeOnce(): Promise<void> {
   const jobs: Promise<void>[] = [];
   if (isStale(apiDirect)) {
+    const checkedState = apiDirect;
     jobs.push(
       probeUrl(`${DIRECT_API_ORIGIN}/api/health`).then((ok) => {
-        apiDirect = { health: ok ? "healthy" : "unhealthy", checkedAtMs: Date.now() };
+        if (apiDirect === checkedState) {
+          apiDirect = { health: ok ? "healthy" : "unhealthy", checkedAtMs: Date.now() };
+        }
       }),
     );
   }
   if (isStale(sbDirect) && SUPABASE_ORIGIN) {
-    jobs.push(
-      probeUrl(`${SUPABASE_ORIGIN}/auth/v1/health`).then((ok) => {
-        sbDirect = { health: ok ? "healthy" : "unhealthy", checkedAtMs: Date.now() };
-      }),
-    );
+    const checkedState = sbDirect;
+    const probe = probeUrl(`${SUPABASE_ORIGIN}/auth/v1/health`)
+      .then((ok) => {
+        // A real request can settle while the health check is still running.
+        if (sbDirect === checkedState) {
+          sbDirect = { health: ok ? "healthy" : "unhealthy", checkedAtMs: Date.now() };
+        }
+      })
+      .finally(() => {
+        if (supabaseProbeInFlight === probe) supabaseProbeInFlight = null;
+      });
+    supabaseProbeInFlight = probe;
+    jobs.push(probe);
   }
   return Promise.all(jobs).then(() => undefined);
 }
@@ -107,13 +122,18 @@ export function ensureNetPathProbed(): void {
       scheduleRecheck();
       return;
     }
-    probeInFlight = probeOnce()
-      .catch(() => undefined)
-      .finally(() => {
-        probeInFlight = null;
-      });
+    const probe = probeOnce().finally(() => {
+      if (probeInFlight === probe) probeInFlight = null;
+    });
+    probeInFlight = probe;
   }
   scheduleRecheck();
+}
+
+/** На холодном старте ждём только пробу Supabase, не дожидаясь прямого Vercel. */
+export function waitForSupabasePath(): Promise<void> | null {
+  ensureNetPathProbed();
+  return sbDirect.health === "unknown" ? supabaseProbeInFlight : null;
 }
 
 function scheduleRecheck(): void {
@@ -137,7 +157,7 @@ export function getDirectApiOrigin(): string | null {
 
 /** Origin, через который доступен наш API (прямой Vercel, иначе REG.RU-прокси). */
 export function getApiOrigin(): string {
-  return getDirectApiOrigin() ?? RELAY_API_ORIGIN ?? DIRECT_API_ORIGIN;
+  return getDirectApiOrigin() ?? RELAY_API_ORIGIN;
 }
 
 /** База для переписанных Supabase-запросов: `<api-origin>/api/supabase-relay`. */
@@ -157,7 +177,7 @@ export function shouldRelaySupabase(): boolean {
 /** Переписывает URL Supabase на реле, если прямой путь мёртв. Иначе — как есть. */
 export function rewriteSupabaseUrl(url: string): string {
   if (!shouldRelaySupabase()) return url;
-  if (!SUPABASE_ORIGIN || !url.startsWith(SUPABASE_ORIGIN)) return url;
+  if (!url.startsWith(`${SUPABASE_ORIGIN}/`)) return url;
   const relayBase = getSupabaseRelayBaseUrl();
   if (!relayBase) return url;
   return relayBase + url.slice(SUPABASE_ORIGIN.length);
@@ -171,11 +191,7 @@ export function markSupabaseFetchFailed(): void {
 
 /** Реактивно: прямой Supabase-запрос прошёл → путь жив (реле не нужен). */
 export function markSupabaseFetchSucceeded(): void {
-  if (sbDirect.health !== "healthy") {
-    sbDirect = { health: "healthy", checkedAtMs: Date.now() };
-  } else {
-    sbDirect.checkedAtMs = Date.now();
-  }
+  sbDirect = { health: "healthy", checkedAtMs: Date.now() };
 }
 
 /**
@@ -183,14 +199,18 @@ export function markSupabaseFetchSucceeded(): void {
  * выключить VPN — сбрасываем состояние и перепробиваем немедленно.
  */
 export function onAppForeground(): void {
+  resetPathState();
+  ensureNetPathProbed();
+}
+
+function resetPathState(): void {
   apiDirect = { health: "unknown", checkedAtMs: 0 };
   sbDirect = { health: "unknown", checkedAtMs: 0 };
-  ensureNetPathProbed();
+  probeInFlight = null;
+  supabaseProbeInFlight = null;
 }
 
 /** Только для тестов: сброс внутреннего состояния. */
 export function __resetNetPathForTests(): void {
-  apiDirect = { health: "unknown", checkedAtMs: 0 };
-  sbDirect = { health: "unknown", checkedAtMs: 0 };
-  probeInFlight = null;
+  resetPathState();
 }

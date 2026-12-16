@@ -1,7 +1,7 @@
 ---
 id: 02_modules/profile/dependencies
 title: Profile Dependencies
-version: 1.19
+version: 1.20
 updated: 2026-12-16
 depends_on: [01_foundation/architecture, 02_modules/subscription/spec, 02_modules/astro/spec, 02_modules/infra/spec]
 code_refs:
@@ -28,7 +28,7 @@ code_refs:
 
 
 - **`infra`**  
-  Supabase (`public.users`, RLS, триггер на `auth.users`), клиент `services/supabase.ts` / типы `services/supabase-types.ts`, а также `services/netPath.ts` (`AuthProvider` вызывает `onAppForeground()` при `AppState === "active"`; `services/supabase.ts` использует `ensureNetPathProbed`, `rewriteSupabaseUrl`, `markSupabaseFetchFailed`/`markSupabaseFetchSucceeded` и fallback `/api/supabase-relay/*`). Без валидной конфигурации проекта и миграций строка профиля не создаётся и не обновляется. Имя для русского профиля сверяется с `given_name_aliases` триггером `users_normalize_given_name` на `public.users` (миграция `20261204160000`).
+  Supabase (`public.users`, RLS, триггер на `auth.users`), клиент `services/supabase.ts` / типы `services/supabase-types.ts`, а также `services/netPath.ts` (`AuthProvider` вызывает `onAppForeground()` при `AppState === "active"`; `AuthProvider` и `services/supabase.ts` ждут `waitForSupabasePath()` при неизвестном маршруте перед чтением `users` и запросом токена. `services/supabase.ts` использует `rewriteSupabaseUrl` для fallback `/api/supabase-relay/*`). Без валидной конфигурации проекта и миграций строка профиля не создаётся и не обновляется. Имя для русского профиля сверяется с `given_name_aliases` триггером `users_normalize_given_name` на `public.users` (миграция `20261204160000`).
 
 - **`subscription`**  
   `app/_layout.tsx` передаёт `profile` в `AccessProvider`; `app/(tabs)/profile.tsx` и главный экран используют `useAccess()` для отображения тарифа, `DevTierSwitch` и `canUseFeature("stats")`. Карточки отчётов на профиле (`ProfileReportCard` / `*ReportCard`) гейтятся тем же ключом `stats`. Продуктовая семантика тарифов — в `docs/02_modules/subscription/spec.md`.

@@ -24,8 +24,19 @@ import type { Session, User } from "@supabase/supabase-js";
 import { hydrateAppLocale } from "@/modules/i18n";
 import { resetLocationPermissionAutoPrompt } from "@/modules/location/acquireAndPersistUserCoordinates";
 import { saveCachedUserCoords } from "@/modules/location/userLocationProfileCache";
-import { rememberSupabaseSession, readPersistedAuthSessionFromStorage, requireSupabase } from "@/services/supabase";
-import { onAppForeground } from "@/services/netPath";
+import {
+  readPersistedAuthSessionFromStorage,
+  rememberSupabaseSession,
+  requireSupabase,
+  sessionHasUsableAccessToken,
+} from "@/services/supabase";
+import {
+  getSupabaseRelayBaseUrl,
+  onAppForeground,
+  shouldRelaySupabase,
+  waitForSupabasePath,
+} from "@/services/netPath";
+import { logRuntimeEvent } from "@/services/runtimeDiagnostics";
 import { recoverAuthSessionFromPersistedStorageWithRetries } from "./bootstrapRecoverSession";
 import { rewriteAuthNetworkError } from "./authNetworkErrors";
 import {
@@ -43,7 +54,9 @@ export { AuthContext };
  *  5s на cold QR/dev-client часто рвалось AbortError → profile=null → free
  *  global-content и вечный сплэш «Собираем общий настрой дня». */
 const PROFILE_FETCH_TIMEOUT_MS = 15_000;
+const PROFILE_RELAY_FETCH_TIMEOUT_MS = 20_000;
 const PROFILE_FETCH_MAX_ATTEMPTS = 4;
+const PROFILE_RELAY_MAX_ATTEMPTS = 2;
 const PROFILE_FETCH_RETRY_GAP_MS = 600;
 /** Если подписка GoTrue по какой-то причине не отдала первое событие — не держим сплэш вечно. */
 const AUTH_BOOTSTRAP_SAFETY_MS = 35_000;
@@ -58,24 +71,20 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-function getProfileRequestUrl(userId: string): string {
-  const baseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? "";
-  const url = new URL("/rest/v1/users", baseUrl);
-  url.searchParams.set("select", "*");
-  url.searchParams.set("id", `eq.${userId}`);
-  return url.toString();
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchProfileOnce(userId: string): Promise<{ row: AuthUserRow | null; failed: boolean }> {
+type ProfileFetchResult = { row: AuthUserRow | null; failed: boolean; relayed: boolean };
+
+async function fetchProfileOnce(userId: string): Promise<ProfileFetchResult> {
   const supabase = requireSupabase();
-  // eslint-disable-next-line no-console
-  console.log("[auth] fetchProfile url", getProfileRequestUrl(userId));
+  const pathProbe = waitForSupabasePath();
+  if (pathProbe) await pathProbe;
+  const relayed = shouldRelaySupabase() && Boolean(getSupabaseRelayBaseUrl());
+  const timeoutMs = relayed ? PROFILE_RELAY_FETCH_TIMEOUT_MS : PROFILE_FETCH_TIMEOUT_MS;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), PROFILE_FETCH_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const { data, error } = await supabase
       .from("users")
@@ -86,36 +95,35 @@ async function fetchProfileOnce(userId: string): Promise<{ row: AuthUserRow | nu
     if (error) {
       // eslint-disable-next-line no-console
       console.warn("[auth] fetchProfile error", error.message);
-      return { row: null, failed: true };
+      return { row: null, failed: true, relayed };
     }
-    return { row: data, failed: false };
+    return { row: data, failed: false, relayed };
   } catch (error) {
     // eslint-disable-next-line no-console
     console.warn(
       "[auth] fetchProfile network error",
       controller.signal.aborted
-        ? `Supabase users fetch timed out after ${Math.round(PROFILE_FETCH_TIMEOUT_MS / 1000)}s`
+        ? `Supabase users fetch timed out after ${timeoutMs / 1000}s`
         : error instanceof Error
           ? error.message
           : String(error),
     );
-    return { row: null, failed: true };
+    return { row: null, failed: true, relayed };
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
 /** Несколько коротких попыток: холодный PostgREST/JWT часто оживает на 2-й. */
-async function fetchProfile(userId: string): Promise<{ row: AuthUserRow | null; failed: boolean }> {
-  let last: { row: AuthUserRow | null; failed: boolean } = { row: null, failed: true };
+async function fetchProfile(userId: string): Promise<ProfileFetchResult> {
+  let last: ProfileFetchResult = { row: null, failed: true, relayed: false };
   for (let attempt = 1; attempt <= PROFILE_FETCH_MAX_ATTEMPTS; attempt += 1) {
     last = await fetchProfileOnce(userId);
-    if (!last.failed) return last;
-    if (attempt < PROFILE_FETCH_MAX_ATTEMPTS) {
-      // eslint-disable-next-line no-console
-      console.warn(`[auth] fetchProfile retry ${attempt}/${PROFILE_FETCH_MAX_ATTEMPTS}`);
-      await sleep(PROFILE_FETCH_RETRY_GAP_MS * attempt);
-    }
+    const maxAttempts = last.relayed ? PROFILE_RELAY_MAX_ATTEMPTS : PROFILE_FETCH_MAX_ATTEMPTS;
+    if (!last.failed || attempt >= maxAttempts) return last;
+    // eslint-disable-next-line no-console
+    console.warn(`[auth] fetchProfile retry ${attempt}/${maxAttempts}`);
+    await sleep(PROFILE_FETCH_RETRY_GAP_MS * attempt);
   }
   return last;
 }
@@ -154,7 +162,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (!silent) {
       setProfileLoading(true);
     }
-    const { row: fetched, failed } = await fetchProfile(user.id);
+    const { row: fetched, failed, relayed } = await fetchProfile(user.id);
     let row = fetched;
     // Применяем отложенное имя из формы входа (шаг 1) — независимо от того, будет ли
     // показан шаг 2. Имя обновляется сразу после ввода OTP, а не после онбординга.
@@ -194,9 +202,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!silent && row) {
         await hydrateAppLocale(row.locale, user.id);
       }
-      // Cold start: все attempt-ы упали и профиля ещё не было — не отпускаем
-      // сплэш в free/global-content: ещё один полный круг fetch, затем снимаем loading.
-      if (failed && !row && !keptStale) {
+      // Preserve the second profile cycle for a transient direct-path outage.
+      // Relayed reads have a longer per-attempt budget and use a single cycle.
+      if (failed && !row && !keptStale && !relayed) {
         if (silent) return;
         const uid = user.id;
         setTimeout(() => {
@@ -226,6 +234,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const supabase = requireSupabase();
     let cancelled = false;
     let initialSessionReady = false;
+    let recoveryStarted = false;
+    let safetyExpired = false;
+    let usedBootstrapSnapshot = false;
     let debounceInitialNullTimer: ReturnType<typeof setTimeout> | null = null;
     let safetyTimerId: ReturnType<typeof setTimeout> | undefined;
 
@@ -248,9 +259,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
     };
 
-    const completeBootstrap = (next: Session | null) => {
+    const completeBootstrap = (next: Session | null, source: string) => {
       if (cancelled || initialSessionReady) return;
       initialSessionReady = true;
+      logRuntimeEvent("auth:bootstrap_complete", { source, hasSession: next !== null });
       if (debounceInitialNullTimer) {
         clearTimeout(debounceInitialNullTimer);
         debounceInitialNullTimer = null;
@@ -289,45 +301,46 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     };
 
-    /**
-     * SDK может отдать `session === null` при транзиентном refresh (RN «Network request failed»),
-     * хотя в SecureStore ещё лежит валидная сессия. `sessionRef` на cold start до первого commit всегда null,
-     * поэтому safety-таймаут не должен полагаться на него — читаем диск и синхронизируем через `setSession`.
-     */
-    const finalizeBootstrapFromSdkSession = (sdkSession: Session | null) => {
+    const canRecover = () => !cancelled && !initialSessionReady && !safetyExpired;
+    const recoverBootstrap = () => {
+      if (recoveryStarted || !canRecover()) return;
+      recoveryStarted = true;
       void (async () => {
-        let resolved: Session | null = sdkSession;
-        if (!resolved) {
-          const diskBeforeRecover = await readPersistedAuthSessionFromStorage();
-          if (diskBeforeRecover) {
-            resolved = await recoverAuthSessionFromPersistedStorageWithRetries();
-          }
-        }
-        if (!resolved) {
-          const restored = await tryRestoreCredentialSignIn();
-          if (cancelled || initialSessionReady) return;
-          if (restored) {
-            resolved = await recoverAuthSessionFromPersistedStorageWithRetries();
-          }
-        }
-        if (cancelled || initialSessionReady) return;
-        if (!resolved) {
-          completeBootstrap(null);
+        const disk = await readPersistedAuthSessionFromStorage();
+        if (!canRecover()) return;
+        const resolved = disk ? await recoverAuthSessionFromPersistedStorageWithRetries(canRecover) : null;
+        if (!canRecover()) return;
+        if (resolved) {
+          completeBootstrap(resolved, "secure-store-recovery");
           return;
         }
-        completeBootstrap(resolved);
-      })();
+        // On Android this already calls setSession and emits SIGNED_IN.
+        await tryRestoreCredentialSignIn();
+        if (canRecover()) completeBootstrap(null, "no-session");
+      })().catch((error: unknown) => {
+        logRuntimeEvent(
+          "auth:bootstrap_recovery_failed",
+          { name: error instanceof Error ? error.name : "unknown" },
+          "warn",
+        );
+        if (canRecover()) completeBootstrap(null, "recovery-error");
+      });
     };
 
     safetyTimerId = setTimeout(() => {
       if (cancelled || initialSessionReady) return;
+      safetyExpired = true;
       if (debounceInitialNullTimer) {
         clearTimeout(debounceInitialNullTimer);
         debounceInitialNullTimer = null;
       }
-      // eslint-disable-next-line no-console
-      console.warn("[auth] bootstrap safety timeout: closing splash without Supabase first event");
-      finalizeBootstrapFromSdkSession(null);
+      // The SDK may still be holding its session lock. Don't queue another
+      // refresh behind it. Keep a usable local token and accept late SDK auth.
+      void readPersistedAuthSessionFromStorage().catch(() => null).then((disk) => {
+        if (cancelled || initialSessionReady) return;
+        usedBootstrapSnapshot = sessionHasUsableAccessToken(disk);
+        completeBootstrap(usedBootstrapSnapshot ? disk : null, "safety");
+      });
     }, AUTH_BOOTSTRAP_SAFETY_MS);
 
     // Единственный источник для cold start — onAuthStateChange: SDK сам читает
@@ -337,7 +350,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (!initialSessionReady) {
         if (next) {
-          completeBootstrap(next);
+          completeBootstrap(next, event);
           return;
         }
         if (event === "INITIAL_SESSION") {
@@ -345,38 +358,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
           debounceInitialNullTimer = setTimeout(() => {
             debounceInitialNullTimer = null;
             if (cancelled || initialSessionReady) return;
-            finalizeBootstrapFromSdkSession(null);
+            recoverBootstrap();
           }, INITIAL_SESSION_NULL_DEBOUNCE_MS);
           return;
         }
-        if (debounceInitialNullTimer) {
-          clearTimeout(debounceInitialNullTimer);
-          debounceInitialNullTimer = null;
-        }
-        finalizeBootstrapFromSdkSession(null);
         return;
       }
 
+      if (event === "INITIAL_SESSION" && !next && usedBootstrapSnapshot) return;
       sessionRef.current = next;
       rememberSupabaseSession(next);
       setAuthCore((prev) => ({ ...prev, session: next }));
 
       // JWT rotation must not re-fetch `users` — profile row is unchanged; avoids
       // profileLoading flicker and home bootstrap side effects on unrelated tabs.
-      if (event === "TOKEN_REFRESHED") {
-        if (next) safeStartAutoRefresh();
-        else safeStopAutoRefresh();
-        return;
-      }
-
       const nextUserId = next?.user?.id ?? null;
       const sameUser = nextUserId !== null && nextUserId === lastUserIdRef.current;
       if (sameUser && event !== "USER_UPDATED") {
-        sessionRef.current = next;
-        rememberSupabaseSession(next);
-        setAuthCore((prev) => ({ ...prev, session: next }));
-        if (next) safeStartAutoRefresh();
-        else safeStopAutoRefresh();
+        safeStartAutoRefresh();
         return;
       }
 

@@ -1,11 +1,15 @@
 ---
 id: 02_modules/profile/history
 title: Profile History
-version: 1.53
+version: 1.54
 updated: 2026-12-16
 depends_on: [01_foundation/architecture, 02_modules/subscription/spec, 02_modules/astro/spec]
 code_refs: [modules/auth/AuthProvider.tsx, modules/auth/bootstrapRecoverSession.ts, app/onboarding.tsx, app/(tabs)/profile.tsx, modules/profile/core/localeRebuild.ts, modules/profile/ui/LocaleRebuildModal.tsx, modules/profile/core/periodPresets.ts, modules/profile/core/rangeTrendChart.ts, modules/profile/i18n/profile.ts, modules/profile/ui/PeriodSelector.tsx, modules/profile/ui/ProfileEmptyState.tsx, modules/profile/ui/ProfileReportCard.tsx, modules/profile/ui/ProfileReports.tsx, modules/profile/ui/RangeTrendChart.tsx, services/profileReports.ts, modules/home/ui/NatalBirthDataModal.tsx, modules/onboarding/birthDateFormat.ts, modules/onboarding/MaskedTextInput.tsx, services/homeDayContentReloadRequest.ts, services/localeDayContentEnsure.ts]
 ---
+
+## 2026-12-16 — Один запуск восстановления и отдельные бюджеты реле
+
+После исправления распаковки в Vercel реле первый запрос токена выбирает маршрут по пробе Supabase. Бюджет на токен вместе с телом — 8 с напрямую и 22 с через реле. Потребители ждут один `getSession()` SDK вместо принудительных обновлений, bootstrap запускает восстановление один раз после пустого события SDK. Через 35 с safety завершает ожидание по локальному снимку и допускает позднюю сессию. Загрузка `users` через реле ограничена двумя попытками по 20 с.
 
 ## 2026-12-16 — Supabase через реле при душении Cloudflare из РФ
 

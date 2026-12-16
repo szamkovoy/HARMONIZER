@@ -67,6 +67,44 @@ describe("supabase-relay route", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("убирает кодировку и длину с уже распакованного auth-ответа Node fetch", async () => {
+    const session = { access_token: "fixture-access", refresh_token: "fixture-refresh" };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(session), {
+      headers: {
+        "content-type": "application/json",
+        "content-encoding": "gzip",
+        "content-length": "500",
+      },
+    }));
+    const mod = await importRoute();
+    const res = await mod.POST(new Request(`${APP}/api/supabase-relay/auth/v1/token`, {
+      method: "POST",
+      headers: { apikey: "fixture-key" },
+      body: "{}",
+    }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.has("content-encoding")).toBe(false);
+    expect(res.headers.has("content-length")).toBe(false);
+    expect(await res.json()).toEqual(session);
+  });
+
+  it("возвращает 502, если тело токена оборвалось после получения заголовков", async () => {
+    fetchMock.mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        controller.error(new Error("truncated body"));
+      },
+    })));
+    const mod = await importRoute();
+    const res = await mod.POST(new Request(`${APP}/api/supabase-relay/auth/v1/token`, {
+      method: "POST",
+      headers: { apikey: "fixture-key" },
+      body: "{}",
+    }));
+
+    expect(res.status).toBe(502);
+  });
+
   it("без apikey/Authorization — 403 (не открытый прокси)", async () => {
     const mod = await importRoute();
     const res = await mod.GET(new Request(`${APP}/api/supabase-relay/rest/v1/users`));

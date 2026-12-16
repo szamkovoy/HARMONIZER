@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.45
+version: 1.46
 updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-16 — Доставка тела ответа Supabase через реле
+
+Локально воспроизвели `200` с распакованным JSON и оставшимся `Content-Encoding: gzip`. Клиент повторно распаковывал тело и получал ошибку декодирования. Реле теперь снимает исходную кодировку и длину. Ответ токена дочитывается в пределах 18 с перед отправкой, при обрыве возвращается 502. Запрос токена и первое чтение `users` ждут только уже запущенную пробу Supabase (до 2,5 с), поэтому при недоступном прямом пути первая попытка сразу идёт через реле. Проверка на iPhone в РФ описана в `open_questions.md`.
 
 ## 2026-12-16 — Версия 1.3.2
 

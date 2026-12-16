@@ -50,7 +50,9 @@ async function readRotatedSessionOrNull(previous: Session): Promise<Session | nu
  * держим старый в памяти. Нельзя вызывать `clearPersistedAuthSession` вслепую — сначала
  * перечитываем диск и повторяем с актуальными токенами.
  */
-export async function recoverAuthSessionFromPersistedStorageWithRetries(): Promise<Session | null> {
+export async function recoverAuthSessionFromPersistedStorageWithRetries(
+  canRecover: () => boolean = () => true,
+): Promise<Session | null> {
   const supabase = requireSupabase();
 
   await new Promise((resolve) => setTimeout(resolve, RECOVER_SETTLE_MS));
@@ -58,12 +60,13 @@ export async function recoverAuthSessionFromPersistedStorageWithRetries(): Promi
   let disk = await readPersistedSessionOrNull();
   if (!disk) return null;
 
-  for (let attempt = 0; attempt < SET_SESSION_RECOVER_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < SET_SESSION_RECOVER_ATTEMPTS && canRecover(); attempt++) {
     const { data, error } = await supabase.auth.setSession({
       access_token: disk.access_token,
       refresh_token: disk.refresh_token,
     });
     if (data.session && !error) return data.session;
+    if (!canRecover()) return null;
 
     if (error && isInvalidRefreshTokenError(error)) {
       const rotatedDisk = await readRotatedSessionOrNull(disk);
@@ -72,7 +75,7 @@ export async function recoverAuthSessionFromPersistedStorageWithRetries(): Promi
         continue;
       }
       const freshDisk = await readPersistedSessionOrNull();
-      if (freshDisk?.refresh_token === disk.refresh_token) {
+      if (canRecover() && freshDisk?.refresh_token === disk.refresh_token) {
         await clearPersistedAuthSession();
       }
       return null;

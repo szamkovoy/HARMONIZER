@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const UPSTREAM_TIMEOUT_MS = 45_000;
+const TOKEN_UPSTREAM_TIMEOUT_MS = 18_000;
 
 const SUPABASE_ORIGIN = (
   process.env.SUPABASE_URL ??
@@ -86,15 +87,19 @@ async function relay(request: Request): Promise<Response> {
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
 
   const target = SUPABASE_ORIGIN + subPath + (incoming.search || "");
+  const isTokenRequest = subPath === "/auth/v1/token" && request.method === "POST";
   let upstream: Response;
+  let responseBody: BodyInit | null;
   try {
     upstream = await fetch(target, {
       method: request.method,
       headers,
       body,
       redirect: "manual",
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(isTokenRequest ? TOKEN_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
     });
+    // Send a token status only once the entire (small) response was received.
+    responseBody = isTokenRequest && upstream.body ? await upstream.arrayBuffer() : upstream.body;
   } catch {
     return relayResponse(JSON.stringify({ error: "upstream_unreachable" }), 502);
   }
@@ -102,7 +107,9 @@ async function relay(request: Request): Promise<Response> {
   const responseHeaders = new Headers();
   for (const [name, value] of upstream.headers.entries()) {
     const lower = name.toLowerCase();
-    if (HOP_BY_HOP.has(lower)) continue;
+    // Node fetch already decoded this body. A stale encoding makes the
+    // downstream client try to decompress the decoded bytes a second time.
+    if (HOP_BY_HOP.has(lower) || lower === "content-encoding") continue;
     if (
       lower === "content-type" &&
       !value.includes("charset=") &&
@@ -118,7 +125,7 @@ async function relay(request: Request): Promise<Response> {
   responseHeaders.set("cache-control", "no-store");
   responseHeaders.set("x-hz-supabase-relay", "vercel");
 
-  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  return new Response(responseBody, { status: upstream.status, headers: responseHeaders });
 }
 
 export async function GET(request: Request): Promise<Response> {
