@@ -1,10 +1,10 @@
 ---
 id: 02_modules/infra/dependencies
 title: Infra Dependencies
-version: 1.11
-updated: 2026-11-27
+version: 1.12
+updated: 2026-12-16
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
-code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md]
+code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/app/api/health/route.ts, _legacy_web/app/api/supabase-relay/[...path]/route.ts, services/netPath.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md]
 ---
 
 ## 1. Зависит от
@@ -19,7 +19,7 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
   `withSentryConfig`, `sentry.server.config.ts` и `monitoring.ts` используют DSN и параметры проекта `harmonizer-backend` (орг в конфиге Next). Без `SENTRY_DSN` серверный SDK отключён (`enabled: false`), но обёртка сборки остаётся.
 
 - **Supabase**  
-  `reportRouteError` / `logUserEvent` принимают `SupabaseClient`; запись в `user_event_log` требует рабочей схемы и RLS, описанных в миграциях. Edge Functions и cron из `supabase/README.md` зависят от облачных секретов. Таблица `public.prompts` получает и обновляет runtime prompt **`dialog_system_v3`** цепочкой миграций, начиная с `20260511161000_dialog_system_v3.sql` и далее пакетами «А»/«B» (активная версия и archived v7 prompts — в модуле **`assistant`**, см. `docs/02_modules/assistant/spec.md` и `docs/05_archive/migrated/assistant/dialog_v7_prompts-reference.md`). Для `author_presence` infra держит cleanup `cleanup-expired-stories`; для `subscription`/`admin_panel` — `reconcile-expired-memberships` (пересчёт membership из `payments`).
+  `reportRouteError` / `logUserEvent` принимают `SupabaseClient`; запись в `user_event_log` требует рабочей схемы и RLS, описанных в миграциях. Edge Functions и cron из `supabase/README.md` зависят от облачных секретов. Таблица `public.prompts` получает и обновляет runtime prompt **`dialog_system_v3`** цепочкой миграций, начиная с `20260511161000_dialog_system_v3.sql` и далее пакетами «А»/«B» (активная версия и archived v7 prompts — в модуле **`assistant`**, см. `docs/02_modules/assistant/spec.md` и `docs/05_archive/migrated/assistant/dialog_v7_prompts-reference.md`). Для `author_presence` infra держит cleanup `cleanup-expired-stories`; для `subscription`/`admin_panel` — `reconcile-expired-memberships` (пересчёт membership из `payments`). Маршрут `_legacy_web/app/api/supabase-relay/[...path]/route.ts` проксирует `/auth/v1/*`, `/rest/v1/*` и `/storage/v1/*` на `SUPABASE_URL` (fallback `NEXT_PUBLIC_SUPABASE_URL`).
 
 - **Groq API**  
   Косвенно: инфраструктура API включает маршруты транскрипции, использующие `GROQ_API_KEY` (+ `OPENAI_API_KEY` fallback) и utils `whisperTranscription.ts` / `whisperCircuitBreaker.ts` / `whisperWaitTime.ts` / `whisperPrompts.ts` (optional `language` с 8 aliases или auto-detect, domain prompt, verbose_json, circuit на 429/5xx). Это граница с модулем `communicator`, но env и лимиты провайдера — инфраструктурный контракт сервера.
@@ -41,7 +41,7 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
   Маршруты `_legacy_web/app/api/calibration/*`, `supabase/functions/auto-calibrate`; требуют сервисных ключей и защищённых миграций (в т.ч. RLS).
 
 - **`profile`**, **`daily_forecast`**, **`assistant`**, **`communicator`**, **`practices`**, **`bindu`**, **`audio`**, **`biofeedback`**, **`subscription`**  
-  Читают `EXPO_PUBLIC_*` URL/ключи, ходят на задеплоенный Next API, используют Supabase клиент схемы из `supabase/migrations`. Для daily dialog v3 особенно критичны серверные env `AI_MODEL_STANDARD`, `AI_MODEL_PREMIUM`, `AI_MODEL_FALLBACK`, `MAX_DIALOG_LENGTH` и наличие prompt `dialog_system_v3`; любое изменение `.vercelignore`, корневых путей трейсинга или базового URL API затрагивает всех потребителей.
+  Читают `EXPO_PUBLIC_*` URL/ключи, ходят на задеплоенный Next API, используют Supabase клиент схемы из `supabase/migrations`. Дополнительно `profile` (`modules/auth/AuthProvider.tsx` → `onAppForeground`; `services/supabase.ts` → `ensureNetPathProbed`, `rewriteSupabaseUrl`, `markSupabaseFetchFailed`/`markSupabaseFetchSucceeded`) и `communicator` (`services/communicatorConfig.ts` → `getDirectApiOrigin`) опираются на `services/netPath.ts`, `GET /api/health` и `/api/supabase-relay/*`. Для daily dialog v3 особенно критичны серверные env `AI_MODEL_STANDARD`, `AI_MODEL_PREMIUM`, `AI_MODEL_FALLBACK`, `MAX_DIALOG_LENGTH` и наличие prompt `dialog_system_v3`; любое изменение `.vercelignore`, корневых путей трейсинга или базового URL API затрагивает всех потребителей.
 
 - **`webinars`**, **`author_presence`**  
   В `MAP.md` помечены как зависящие от `infra` и `subscription`; для `author_presence` это теперь не только общий Supabase/storage слой, но и фактические infra entry points: server-side stories processing в `_legacy_web` и edge cleanup `cleanup-expired-stories`.
@@ -57,6 +57,7 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
 - **RLS и миграции** — сужение политик (как в `20260429180000_rls_tighten_natal_forecasts_proposals.sql`) требует синхронного перевода всех write-путей на `service_role`; иначе API начнёт получать `42501` от PostgREST.
 - **`tunnelRoute: "/monitoring"`** — конфликт с собственным маршрутом приложения по тому же пути сломает туннель Sentry.
 - **Gemini env rename** — legacy `AI_MODEL_STANDARD_FALLBACK` / `AI_MODEL_PREMIUM_FALLBACK` удалены; если Vercel/локальное окружение не синхронизировано на единый `AI_MODEL_FALLBACK`, dialog-маршруты будут падать ещё до обращения к модели.
+- **Сетевой путь и `/api/supabase-relay/*`** — удаление `GET /api/health`, отсутствие `SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_URL` на Vercel (отдаёт `503`) или изменение `ALLOWED_PREFIXES` / проверки `apikey`/`Authorization` ломают выбор прямого пути в `services/netPath.ts` или fallback Supabase-запросов для РФ-сетей; дефолт `EXPO_PUBLIC_API_DIRECT_URL` зашит как `https://harmonizer-ten.vercel.app`.
 
 courses: новая миграция ежедневных интенсивов, service-only RPC, прежний cron/lease и RLS. TypeScript flags поддерживают явные .ts-импорты операторских Node-команд.
 

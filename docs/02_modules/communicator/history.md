@@ -1,8 +1,8 @@
 ---
 id: 02_modules/communicator/history
 title: Communicator History
-version: 2.56
-updated: 2026-10-06
+version: 2.57
+updated: 2026-12-16
 depends_on: [01_foundation/architecture, 02_modules/assistant/spec]
 code_refs:
   [
@@ -17,6 +17,10 @@ code_refs:
     services/communicator-client.ts,
   ]
 ---
+
+## 2026-12-16 — Прямой API-origin в `communicatorConfig`
+
+- `getCommunicatorApiBaseUrl()` (`services/communicatorConfig.ts`) теперь сначала проверяет `getDirectApiOrigin()` (`services/netPath.ts`, `EXPO_PUBLIC_API_DIRECT_URL`, по умолчанию `https://harmonizer-ten.vercel.app`) и при живой прямой пробе обходит REG.RU-прокси; в состоянии «неизвестно» на старте или при недоступности прямого Vercel по-прежнему используется `EXPO_PUBLIC_COMMUNICATOR_API_URL` (fallback `EXPO_PUBLIC_BACKEND_API_URL`). Подробности схемы — `infra/spec.md`.
 
 ## 2026-10-06 — Поле правки транскрипта над клавиатурой (Android)
 

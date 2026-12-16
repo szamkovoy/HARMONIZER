@@ -2,8 +2,8 @@
 
 id: 02_modules/communicator/spec
 title: Communicator Spec
-version: 2.61
-updated: 2026-10-06
+version: 2.62
+updated: 2026-12-16
 depends_on: [01_foundation/architecture, 02_modules/assistant/spec]
 code_refs:
   [
@@ -185,7 +185,7 @@ code_refs:
 
 | Источник                                                                      | Назначение                                                                                                                                                                                                                    |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_COMMUNICATOR_API_URL` (и fallback `EXPO_PUBLIC_BACKEND_API_URL`) | Origin API без суффикса `/api`; см. `services/communicatorConfig.ts`. Прод: `https://harmonizer.zamkovoi.yoga`. Значение вшивается в сборку. Отсутствие переменной — ошибка при первом запросе.                                                                                                   |
+| `EXPO_PUBLIC_API_DIRECT_URL` / `EXPO_PUBLIC_COMMUNICATOR_API_URL` (и fallback `EXPO_PUBLIC_BACKEND_API_URL`) | Origin API без суффикса `/api`; см. `services/communicatorConfig.ts`. `getCommunicatorApiBaseUrl()` сначала берёт подтверждённый пробой прямой origin из `getDirectApiOrigin()` (`services/netPath.ts`, `EXPO_PUBLIC_API_DIRECT_URL`, по умолчанию `https://harmonizer-ten.vercel.app`), а при состоянии «неизвестно» или сбое прямой пробы — `EXPO_PUBLIC_COMMUNICATOR_API_URL` (прод: `https://harmonizer.zamkovoi.yoga`, REG.RU-прокси). Значения вшиваются в сборку; ошибка при отсутствии `EXPO_PUBLIC_COMMUNICATOR_API_URL` (и `EXPO_PUBLIC_BACKEND_API_URL`) бросается, когда прямой origin не подтверждён. |
 | URL диалога                                                                   | `getAiDialogUrl()` если в запросе передан `**scenario_id**`, иначе `getCommunicatorV2DialogUrl()`. Текущий `**Communicator**` не передаёт `scenarioId` в `runChatStream` — главный поток всегда использует **v2 dialog URL**. |
 | `sendDialogMessage` body                                                      | `scenario_id`, `conversationId`, `useCase`, `entrySource`, `triggerMeta`, `userMessage`, `userTimezone`, optional **`responseLocale`** (язык ответа ассистента; по умолчанию `getResponseLocale()` из `@/modules/i18n`), optional **`inputLocale`** (язык STT/ввода; по умолчанию `getTranscribeLocale()` = active locale; в i18n test mode voice-turn может отличаться от `responseLocale` после автоопределения речи), optional `turnHistory`, optional `initiateDialog`; внутри `turnHistory` assistant-turn может нести минимальный `meta.practicePicked` и/или `meta.branches`/`dialog_branches`. `Communicator.tsx` передаёт оба locale явно из `useAppLocale()`. |
 | Константы UI                                                                  | `MIN_VOICE_MS` (450), `LOW_TRANSCRIPTION_CONFIDENCE` (0.65), лимит текста 8000 символов.                                                                                                                                      |
