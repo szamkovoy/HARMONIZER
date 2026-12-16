@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.152
+version: 3.153
 updated: 2026-12-16
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-16 — Вкладка «День»: у предложенной асаны есть «Открыть на ТВ», как в каталоге. `app/(tabs)/day.tsx`, `practices/spec.md`, `daily_forecast/spec.md`, `docs/remote-play/README.md`.
 - 2026-12-16 — Уточнена документация прямого API-origin и Supabase relay: добавлены точки входа в `MAP.md`, парные зависимости (`infra`/`profile`/`communicator`), контракт `getCommunicatorApiBaseUrl()` (`communicator/spec.md`, `communicator/history.md`), вызов `onAppForeground`/`relayed` (`profile/spec.md`) и детали `services/netPath.ts`, `GET /api/health`, `/api/supabase-relay/*` (методы, коды, `1xx–4xx`, `maxDuration = 60`, регион `dub1`, env) в `infra/spec.md`.
 - 2026-12-16 — РФ без VPN: прямой путь сначала (Vercel/Supabase напрямую для зарубежных и VPN), при душении Cloudflare Supabase-запросы SDK идут через `/api/supabase-relay/*`; cold start больше не висит 2–4 минуты. `services/netPath.ts`, `AUTH_FETCH_TIMEOUT_MS` 15→8 с. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
 - 2026-12-11 — Повседневная папка Cursor стоит на `main`. Commit & Push отсюда обновляет настоящий сайт. Вторая папка кодекса не затирается и сама на сайт не попадает.

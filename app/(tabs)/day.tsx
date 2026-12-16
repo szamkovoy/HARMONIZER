@@ -29,8 +29,10 @@ import { useAppLocale, type AppLocale } from "@/modules/i18n";
 import { localizeLifeSphereLabel } from "@/modules/life-spheres/labels";
 import { getPracticeCatalog } from "@/modules/practices";
 import type { PracticeCatalog, PracticeSummary } from "@/modules/practices/core/types";
+import { getPracticeCatalogStrings } from "@/modules/practices/i18n/practices";
 import { PracticeCard } from "@/modules/practices/ui/PracticeCard";
 import { launchPractice } from "@/modules/practices/ui/launchPractice";
+import { useAsanaRemotePlayLauncher } from "@/modules/practices/ui/useAsanaRemotePlayLauncher";
 import { AssistantModalShell } from "@/modules/ui/AssistantModalShell";
 import { AppButton } from "@/modules/ui/AppButton";
 import { AppText } from "@/modules/ui/AppText";
@@ -510,6 +512,16 @@ export default function DayTabRoute() {
   const canPlanDay = canUseFeature("day_planning");
   const { locale: appLocale } = useAppLocale();
   const dayStrings = useMemo(() => getDayStrings(appLocale), [appLocale]);
+  const asanaRemotePlayStrings = useMemo(() => {
+    const catalogStrings = getPracticeCatalogStrings(appLocale);
+    return {
+      videoUnavailableTitle: catalogStrings.videoUnavailableTitle,
+      videoUnavailableMessage: catalogStrings.videoUnavailableMessage,
+      remotePlayErrorTitle: catalogStrings.remotePlayErrorTitle,
+      loadCatalogError: catalogStrings.loadCatalogError,
+    };
+  }, [appLocale]);
+  const asanaRemotePlay = useAsanaRemotePlayLauncher(asanaRemotePlayStrings, "day");
   const reportLocale = appLocale;
   const scrollRef = useRef<ScrollView>(null);
   const [courseViewportHeight, setCourseViewportHeight] = useState(0);
@@ -696,6 +708,17 @@ export default function DayTabRoute() {
       launchPractice(practice.launch, { launchSource: "day" });
     },
     [canUseFeature],
+  );
+
+  const tryRemotePlayDayPractice = useCallback(
+    (practice: PracticeSummary) => {
+      if (!canUseFeature("asana_practices")) {
+        setLockedFeature("asana_practices");
+        return;
+      }
+      asanaRemotePlay.launchOnTv(practice);
+    },
+    [asanaRemotePlay, canUseFeature],
   );
 
   const saveOffer = useCallback((practice: PracticeSummary) => {
@@ -951,6 +974,12 @@ export default function DayTabRoute() {
                           <PracticeCard
                             practice={plan.pendingPractice.practice_summary}
                             onLaunch={tryLaunchDayPractice}
+                            onRemotePlay={
+                              plan.pendingPractice.practice_summary.kind === "yoga"
+                                ? tryRemotePlayDayPractice
+                                : undefined
+                            }
+                            remotePlayDisabled={asanaRemotePlay.busy}
                           />
                           <AppButton
                             label={dayStrings.cancelPracticeButton}
