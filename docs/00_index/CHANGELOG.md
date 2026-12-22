@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.162
+version: 3.163
 updated: 2026-12-23
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-23 — Уточнено, что офферные цены Lava больше не читаются живым API со страниц: копия лежит в `lava_product_catalog`, админка проверяет `lava_offer_id` по этому кэшу. `account_web/spec.md`, `account_web/lava_integration.md`, `account_web/dependencies.md`, `admin_panel/spec.md`.
 - 2026-12-23 — `/hz/widget.js` получает `Cache-Control: no-cache, must-revalidate` после того, как nginx передаёт `.js` Apache. Каталог Lava хранится в общем кэше Supabase и обновляется cron каждые 10 минут; страницы не ждут Lava, просроченные цены не выдаются как текущие. `account_web`, `admin_panel`, `infra`, `DEPLOY.md`.
 - 2026-12-22 — Уточнён таймаут каталога Lava: публичный GET виджета — 2 с, остальные запросы Lava — 8 с. `account_web/spec.md`.
 - 2026-12-22 — Виджеты оплаты: подтверждённый RU получает только российскую карту без Lava; российский checkout независим от Lava и гео. Короткий бюджет Lava для GET, резервные пути с перекрытием, изолированный IP-кэш и ограниченный бюджет REG.RU. Постоянный URL публичных вставок, revalidation кэша скрипта без редактирования страниц. `account_web`, `infra`, `DEPLOY.md`; выпуск и smoke в `open_questions.md`.

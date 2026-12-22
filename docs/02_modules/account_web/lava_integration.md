@@ -1,7 +1,7 @@
 ---
 id: 02_modules/account_web/lava_integration
 title: Lava.top Payment Integration
-version: 1.14
+version: 1.15
 updated: 2026-12-23
 depends_on: [02_modules/account_web/spec, 02_modules/subscription/spec, 02_modules/i18n/spec]
 code_refs:
@@ -61,7 +61,7 @@ URL вебхуков в ЛК Lava: `https://harmonizer.zamkovoi.yoga/api/account
 Lava не поддерживает несколько языков у одного продукта: `title`/`description` продукта и `name` оффера автор задаёт на одном языке. Стратегия (решение продукта 2026-07-18):
 
 - **Один продукт Lava на язык**, содержащий офферы всех тарифов с локализованными `name` и ценами.
-- **Маппинг (tier, locale) → offerId** живёт в таблице `payment_offers` (Supabase). `tier` ∈ `oracle` | `master` | `webinar:<id>` | `course:<id>` (задел под вебинары/курсы). Цены здесь НЕ хранятся — тянутся из `GET /api/v2/products`.
+- **Маппинг (tier, locale) → offerId** живёт в таблице `payment_offers` (Supabase). `tier` ∈ `oracle` | `master` | `webinar:<id>` | `course:<id>` (задел под вебинары/курсы). Цены в `payment_offers` не хранятся — страницы берут их из общего кэша `lava_product_catalog`, который cron заполняет из `GET /api/v2/products`.
 - **Fallback на локаль `en`**: если в `payment_offers` нет строки для локали пользователя, берётся `en`. Поэтому запуск возможен с одного английского продукта; добавление языка = создание продукта в Lava + 2 строки в `payment_offers`, **без правки кода**.
 - **Валюта независима от языка продукта**: RU-язычный пользователь в Германии покупает RU-язычный продукт, но платит в EUR (гео). Один оффер Lava поддерживает цены во всех трёх валютах.
 
@@ -71,7 +71,7 @@ Lava не поддерживает несколько языков у одног
 
 `offerId` ≠ `productId` (то, что в URL `app.lava.top/products/<productId>`). Для подписок и для разовых товаров (Консультация/Цифровой продукт/Курс) offerId — это ID конкретного оффера. Два способа получить его:
 
-- **API (используется сервером):** `GET /api/v2/products?feedVisibility=ALL` → `items[].offers[].id` + `offers[].prices`. `feedVisibility=ALL` обязательно, иначе скрытые «Доступ только по ссылке» продукты (вебинар/книга) не возвращаются. Цены берутся отсюда же — единообразие, цены не дублируются в БД.
+- **API (используется сервером):** `GET /api/v2/products?feedVisibility=ALL` → `items[].offers[].id` + `offers[].prices`. `feedVisibility=ALL` обязательно, иначе скрытые «Доступ только по ссылке» продукты (вебинар/книга) не возвращаются. Cron копирует офферы и цены в `lava_product_catalog`; страницы читают эту строку и не вызывают Lava.
 - **UI Lava (для ручной проверки):** открыть страницу продукта в режиме инкогнито → нажать «Купить» → URL редиректа `app.lava.top/products/<productId>/<offerId>?currency=…` — второй UUID это offerId.
 
 «Цена по запросу API» (тело `/api/v3/invoice` с `amount` от клиента) **не используется**. Счёт создаётся `POST /api/v3/invoice` с `offerId` и ценой из карточки; если v3 ответил не-2xx и это не отказ по email, повтор — `POST /api/v2/invoice`.
@@ -138,7 +138,7 @@ Lava не поддерживает несколько языков у одног
 | `LAVATOP_TARIFF_2_ID` / `LAVATOP_TARIFF_3_ID` | (Legacy) изначальные offerId Advisor/Master. После `payment_offers` не используются сервером — маппинг берётся из БД. Оставлены для совместимости/бэкапа. |
 | `PAYMENT_ALERT_EMAIL` | Письмо о сбое оплаты. Нет переменной — письмо пропускается. |
 
-offerId не секретны; хранятся в `payment_offers` (БД), не в env. Цены — из Lava, не в коде/БД.
+offerId не секретны; хранятся в `payment_offers` (БД), не в env. Офферные цены задаёт Lava; сервер хранит последнюю копию в `lava_product_catalog`.
 
 ## 8. Документация Lava (внешние ссылки)
 
