@@ -1,11 +1,15 @@
 ---
 id: 02_modules/courses/history
 title: Courses History
-version: 1.3
+version: 1.4
 updated: 2026-12-22
 depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
+
+## 2026-12-22 — Распознавание CTA писем урока
+
+`courseLessonEmail` и `course-import-sql.mjs` ставят кнопку под абзацем с «Нажмите кнопку ниже», «Нажмите кнопку, чтобы», «Кнопка ниже» или «по кнопке ниже», если абзац доходит до вкладки «День». Раньше узнавались только формы с «Нажмите кнопку».
 
 ## 2026-12-22 — Хвост «Мужская сила»: письма 5 и 6
 
