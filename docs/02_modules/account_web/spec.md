@@ -1,7 +1,7 @@
 ---
 id: 02_modules/account_web/spec
 title: Account Web (Личный кабинет) Spec
-version: 1.47
+version: 1.48
 updated: 2026-12-22
 depends_on: [02_modules/subscription/spec, 02_modules/profile/spec, 02_modules/i18n/spec, 02_modules/infra/spec]
 code_refs:
@@ -229,7 +229,7 @@ else                                →  fail-closed
 - ЮKassa: конец = `max(paidAt, metadata.periodKey) + 30 дней`, где periodKey — конец периода, за который создавалось списание, а не текущее поле контракта при повторе webhook. Старые события без periodKey используют paidAt. Cron передаёт исходный periodKey, webhook — metadata из GET платежа. Сохранённый метод поздним продлением не активируется. FX и обновление контакта в webhook выполняются после ответа.
 - Подтверждённый `canceled` ЮKassa передаётся в `record_yookassa_renewal_failure`: таблица `payment_renewal_failures` с PK payment_id предотвращает двойной учёт webhook + cron и повторной доставки; отказ предыдущего уже оплаченного периода игнорируется. Два разных отказа или revoked → cancelled, сохранённый метод inactive, причина в failure_reason. Неопределённый результат запроса/ошибка локальной выдачи доступа → журнал и алерт `yookassa.renewal.error`, без счётчика и отмены.
 - Webhook ЮKassa использует contractId/kind/periodKey и итоговый статус только из GET API; поля входящего уведомления не подменяют metadata. Первая оплата разового вебинара при повторе восстанавливает регистрацию до ответа, независимо от источника покупки.
-- Все запросы Lava (каталог, создание/чтение счёта, статус подписки, отмена) имеют таймаут 8 секунд. Сверка пропущенных успешных продлений Lava реализована с 2026-11-17 (`reconcileLavaSubscriptionRenewals`, cron `lava-reconcile`); автоматическое сопоставление внешних возвратов пока отсутствует (см. open_questions).
+- Запросы Lava (каталог, создание/чтение счёта, статус подписки, отмена) имеют таймаут 8 секунд. Исключение: `GET /api/widget/:id` ограничивает поиск цены в каталоге Lava 2 секундами (§3.4); кэш списка продуктов 10 минут по-прежнему пропускает сетевой запрос. Сверка пропущенных успешных продлений Lava реализована с 2026-11-17 (`reconcileLavaSubscriptionRenewals`, cron `lava-reconcile`); автоматическое сопоставление внешних возвратов пока отсутствует (см. open_questions).
 - **Выпуск:** миграция `20261116120000` применена в рабочей Supabase 17 ноября 2026; сервер выпущен в production Vercel (`dpl_EjwB6WnbUAFhqB22pdWMpDozMaEi`, alias `harmonizer-ten.vercel.app`). Проверены доступность обоих RPC для service role и запрет для anon; рабочие платежи проверочными вызовами не изменялись.
 
 ## 4. Конфигурация
