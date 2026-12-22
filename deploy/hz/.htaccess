@@ -7,3 +7,15 @@
     RewriteEngine On
     RewriteRule ^api/(.*)$ proxy.php [L]
 </IfModule>
+
+# All embeds (including legacy ?v= URLs) point at the same physical file.
+# Revalidate on each navigation; unchanged content can still return 304.
+<Files "widget.js">
+    <IfModule mod_expires.c>
+        ExpiresActive Off
+    </IfModule>
+    <IfModule mod_headers.c>
+        Header onsuccess unset Cache-Control
+        Header always set Cache-Control "no-cache, must-revalidate"
+    </IfModule>
+</Files>

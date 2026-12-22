@@ -1,8 +1,8 @@
 ---
 id: 02_modules/infra/dependencies
 title: Infra Dependencies
-version: 1.14
-updated: 2026-12-16
+version: 1.15
+updated: 2026-12-22
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/app/api/health/route.ts, _legacy_web/app/api/supabase-relay/[...path]/route.ts, services/netPath.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md]
 ---
@@ -45,6 +45,8 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
 
 - **`webinars`**, **`author_presence`**  
   В `MAP.md` помечены как зависящие от `infra` и `subscription`; для `author_presence` это теперь не только общий Supabase/storage слой, но и фактические infra entry points: server-side stories processing в `_legacy_web` и edge cleanup `cleanup-expired-stories`.
+
+- **`account_web`** — платежные виджеты на WordPress используют GET-конфигурацию через REG.RU `/hz`, `hz-proxy` и direct Vercel. REG.RU обязан сохранять IP посетителя в `X-Harmonizer-Client-Ip`, разделять кэш по IP (включая разные VPN egress) и ограничивать только конфигурационные GET общим бюджетом 7 с. Остальные API и POST сохраняют прежнее поведение; см. `account_web/dependencies.md`, `DEPLOY.md`.
 
 ## 3. Контрактные точки риска
 

@@ -27,23 +27,35 @@ export function OPTIONS() {
  * Response: texts in the shown locale, layout, style, prices per method, default method.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const started = Date.now();
   try {
     const { id } = await ctx.params;
     const url = new URL(req.url);
-    const db = createServiceSupabase({ fetchTimeoutMs: 8_000 });
-    const widget = await loadWidget(db, id);
+    const db = createServiceSupabase({ fetchTimeoutMs: 5_000 });
+    const [widgetResult, geoResult] = await Promise.all([
+      loadWidget(db, id).then((widget) => ({ widget, ms: Date.now() - started })),
+      resolveIpCountry(req.headers).then((geo) => ({ geo, ms: Date.now() - started })),
+    ]);
+    const { widget } = widgetResult;
     if (!widget) return widgetJson({ error: "widget_not_found" }, { status: 404 });
 
     const requested = asWidgetLocale(url.searchParams.get("lang"));
     const locale = resolveWidgetLocale(widget.config, requested);
     const { reminderSubject: _subject, reminderBody: _body, ...texts } = resolveWidgetTexts(widget.config, locale);
 
-    const geo = await resolveIpCountry(req.headers);
+    const { geo } = geoResult;
     const country = geo.country || null;
-    const offer = await resolveWidgetOffer(widget, country);
+    const offerStarted = Date.now();
+    // A public page must not wait for the full Lava checkout/catalog timeout.
+    // If Lava is unavailable, the independently available RUB form still works.
+    const offer = await resolveWidgetOffer(widget, country, { lavaTimeoutMs: 2_000 });
     const methods = availableMethods(offer);
     const preferred = defaultWidgetMethod({ country, timeZone: url.searchParams.get("tz") });
     const defaultMethod = methods.includes(preferred) ? preferred : (methods[0] ?? null);
+    console.info("[widget-config] timing ms", id, {
+      widget: widgetResult.ms, geo: geoResult.ms, offer: Date.now() - offerStarted,
+      total: Date.now() - started, geoSource: geo.source, methods,
+    });
 
     return widgetJson({
       id: widget.id,

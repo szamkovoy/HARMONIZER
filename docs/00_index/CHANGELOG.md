@@ -1,13 +1,15 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.158
+version: 3.159
 updated: 2026-12-22
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
+
+- 2026-12-22 — Виджеты оплаты: подтверждённый RU получает только российскую карту без Lava; российский checkout независим от Lava и гео. Короткий бюджет Lava для GET, резервные пути с перекрытием, изолированный IP-кэш и ограниченный бюджет REG.RU. Постоянный URL публичных вставок, revalidation кэша скрипта без редактирования страниц. `account_web`, `infra`, `DEPLOY.md`; выпуск и smoke в `open_questions.md`.
 
 - 2026-12-22 — Письма 5 и 6 `male-strength`: кнопка под призывом, над подписью. Миграция `20261213042500` (раньше файл делил версию с `yoga-gi` `20261213042000`). `courses/spec.md`, `courses/history.md`.
 - 2026-12-22 — Разовый продукт «30 минут общения»: ЮKassa 3000 ₽, оффер Lava, письмо и виджет как у консультации. Миграция `20261222153000`. Docs `account_web`, `admin_panel`.

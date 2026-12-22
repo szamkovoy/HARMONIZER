@@ -8,6 +8,7 @@ import {
   resolveWidgetLocale,
   resolveWidgetTexts,
   WIDGET_SCRIPT_VERSION,
+  WIDGET_SCRIPT_PATH,
   widgetEmbedCode,
 } from "./config";
 import { WIDGET_LOCALES, getWidgetEditableDefaults, getWidgetSystemTexts } from "./copy";
@@ -127,10 +128,14 @@ describe("pickRequestedLocale", () => {
 });
 
 describe("widgetEmbedCode", () => {
-  it("uses the current script and marks the question-first flow", () => {
-    expect(widgetEmbedCode("w1", "ru", true)).toContain(`/widget.js?v=${WIDGET_SCRIPT_VERSION}`);
+  it("keeps landing embeds independent of the version and marks the question-first flow", () => {
+    expect(widgetEmbedCode("w1", "ru", true)).toContain('src="https://zamkovoi.yoga/hz/widget.js"');
+    expect(widgetEmbedCode("w1", "ru")).toContain('src="https://zamkovoi.yoga/hz/widget.js"');
+    expect(widgetEmbedCode("w1", "ru", true)).not.toContain("?v=");
     expect(widgetEmbedCode("w1", "ru", true)).toContain('data-flow="consultation"');
     expect(widgetEmbedCode("w1", "ru")).not.toContain("data-flow");
+    // Admin components still use the versioned preview script.
+    expect(WIDGET_SCRIPT_PATH).toBe(`/widget.js?v=${WIDGET_SCRIPT_VERSION}`);
   });
 });
 

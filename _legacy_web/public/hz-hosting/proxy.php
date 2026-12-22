@@ -45,6 +45,7 @@ const PUBLIC_HOST = 'harmonizer.zamkovoi.yoga';
 const PATH_PREFIX = 'auto';
 const WIDGET_CACHE_TTL = 60;          // seconds a widget config stays fresh
 const WIDGET_CACHE_MAX_STALE = 86400; // seconds a stale copy may serve while upstream is down
+const WIDGET_CONFIG_BUDGET_MS = 7000; // whole upstream request, across all pinned IPs
 
 header('X-Harmonizer-Proxy: reg.ru');
 header('X-Accel-Buffering: no');
@@ -76,7 +77,14 @@ function hz_widget_cache_file(string $path): ?string
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
         return null;
     }
-    if (strpos($path, '/api/widget/') !== 0) {
+    if (!preg_match('~^/api/widget/[^/?]+(?:\?|$)~', $path)) {
+        return null;
+    }
+    // The configuration contains IP-dependent methods, defaults and currency.
+    // Never serve another visitor's config (including a VPN change). Hash both
+    // parts and do not write the raw address to the cache.
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if ($ip === '') {
         return null;
     }
     // Sub-requests that carry buyer data are POSTs; GETs here are configs only.
@@ -91,7 +99,7 @@ function hz_widget_cache_file(string $path): ?string
     if ($dir === null) {
         return null;
     }
-    return $dir . '/hz-widget-' . sha1($path) . '.cache';
+    return $dir . '/hz-widget-v2-' . hash('sha256', $path . "\n" . $ip) . '.cache';
 }
 
 /**
@@ -107,7 +115,8 @@ function hz_serve_widget_cache(string $file, string $mark): bool
         return false;
     }
     $entry = json_decode($raw, true);
-    if (!is_array($entry) || !isset($entry['body'], $entry['content_type'])) {
+    if (!is_array($entry) || !isset($entry['at'], $entry['body'], $entry['content_type'])
+        || time() - (int) $entry['at'] > WIDGET_CACHE_MAX_STALE) {
         return false;
     }
     $body = base64_decode((string) $entry['body'], true);
@@ -140,13 +149,39 @@ function hz_store_widget_cache(string $file, string $contentType, string $body):
             'at' => time(),
             'content_type' => $contentType,
             'body' => base64_encode($body),
-        ], JSON_UNESCAPED_SLASHES)
+        ], JSON_UNESCAPED_SLASHES),
+        LOCK_EX
     );
+}
+
+/** Remember a working transport across config requests. With the short
+ * deadline, a permanently blocked first IP must not starve later IPs on
+ * every browser retry. This hint contains only one of our pinned addresses. */
+function hz_widget_upstream_hint_file(): string
+{
+    return sys_get_temp_dir() . '/hz-widget-upstream-' . sha1(__DIR__) . '.hint';
+}
+
+function hz_widget_upstream_order(string $preferred): array
+{
+    $start = array_search($preferred, UPSTREAM_IPS, true);
+    if ($start === false) {
+        return UPSTREAM_IPS;
+    }
+    return array_merge(array_slice(UPSTREAM_IPS, $start), array_slice(UPSTREAM_IPS, 0, $start));
+}
+
+function hz_widget_remember_upstream(string $ip): void
+{
+    if (in_array($ip, UPSTREAM_IPS, true)) {
+        @file_put_contents(hz_widget_upstream_hint_file(), $ip, LOCK_EX);
+    }
 }
 
 $uri = hz_forward_path();
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$isWidgetConfig = $method === 'GET' && preg_match('~^/api/widget/[^/?]+(?:\?|$)~', $uri);
 
 // Cacheable widget config: serve fresh (<= TTL) right away; remember a stale
 // copy so a dead RU → Vercel leg can be survived quickly instead of burning
@@ -197,7 +232,8 @@ if (function_exists('getallheaders')) {
     $headers = getallheaders() ?: [];
 }
 foreach ($headers as $name => $value) {
-    if (isset($hop[strtolower((string) $name)])) {
+    $lower = strtolower((string) $name);
+    if (isset($hop[$lower]) || ($isWidgetConfig && $lower === 'accept-encoding')) {
         continue;
     }
     $outgoing[] = $name . ': ' . $value;
@@ -218,10 +254,19 @@ if (!in_array($method, ['GET', 'HEAD'], true)) {
 
 // Cacheable requests buffer the response so it can be stored; everything
 // else streams straight to the visitor as before.
-$buffer = $cacheFile !== null ? '' : null;
+$buffer = $isWidgetConfig ? '' : null;
+$widgetDeadline = microtime(true) + WIDGET_CONFIG_BUDGET_MS / 1000;
 
 $lastError = 'upstream unreachable';
-foreach (UPSTREAM_IPS as $ip) {
+$preferredIp = $isWidgetConfig ? trim((string) @file_get_contents(hz_widget_upstream_hint_file())) : '';
+$upstreamIps = $isWidgetConfig ? hz_widget_upstream_order($preferredIp) : UPSTREAM_IPS;
+foreach ($upstreamIps as $ip) {
+    if ($isWidgetConfig && ($remainingMs = (int) (($widgetDeadline - microtime(true)) * 1000)) <= 0) {
+        break;
+    }
+    if ($isWidgetConfig) {
+        $buffer = '';
+    }
     $ch = curl_init('https://' . UPSTREAM_HOST . $uri);
     $options = [
         CURLOPT_CUSTOMREQUEST => $method,
@@ -236,6 +281,13 @@ foreach (UPSTREAM_IPS as $ip) {
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
     ];
+    if ($isWidgetConfig) {
+        $options[CURLOPT_CONNECTTIMEOUT_MS] = min(3000, $remainingMs);
+        $options[CURLOPT_TIMEOUT_MS] = $remainingMs;
+        // libcurl decodes compressed upstream JSON; don't cache compressed
+        // bytes or forward the original encoding/length to the browser.
+        $options[CURLOPT_ENCODING] = '';
+    }
     if ($method !== 'GET' && $method !== 'HEAD') {
         // Raw bodies (JSON, image/*) arrive intact. multipart/form-data does not:
         // this curl call drops the boundary, and Vercel returns
@@ -247,6 +299,7 @@ foreach (UPSTREAM_IPS as $ip) {
 
     $statusSent = false;
     $upstreamContentType = '';
+    $widgetHeaders = [];
     // Letter images come from Blob via /email-cdn. Blob sends
     // Content-Security-Policy: default-src 'none'. A browser that applies
     // that header to the image response paints a broken icon. The header
@@ -255,14 +308,17 @@ foreach (UPSTREAM_IPS as $ip) {
     // as a complete JPEG.
     $holdImage = strpos($uri, '/email-cdn/') === 0;
     $heldImage = '';
-    curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $headerLine) use (&$statusSent, &$upstreamContentType, $holdImage) {
+    curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $headerLine) use (&$statusSent, &$upstreamContentType, $holdImage, $isWidgetConfig, &$widgetHeaders) {
         $line = trim($headerLine);
         if ($line === '') {
             return strlen($headerLine);
         }
         if (stripos($line, 'HTTP/') === 0) {
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            if ($code > 0) {
+            if ($isWidgetConfig) {
+                $widgetHeaders = [];
+                $upstreamContentType = '';
+            } elseif ($code > 0) {
                 http_response_code($code);
                 $statusSent = true;
             }
@@ -275,7 +331,8 @@ foreach (UPSTREAM_IPS as $ip) {
         $name = trim(substr($line, 0, $colon));
         $value = trim(substr($line, $colon + 1));
         $lower = strtolower($name);
-        if (isset($GLOBALS['hz_hop'][$lower]) || $lower === 'content-length') {
+        if (isset($GLOBALS['hz_hop'][$lower]) || $lower === 'content-length'
+            || ($isWidgetConfig && $lower === 'content-encoding')) {
             return strlen($headerLine);
         }
         if ($holdImage && $lower === 'content-security-policy') {
@@ -291,7 +348,11 @@ foreach (UPSTREAM_IPS as $ip) {
                 $value
             );
         }
-        header($name . ': ' . $value, false);
+        if ($isWidgetConfig) {
+            $widgetHeaders[] = $name . ': ' . $value;
+        } else {
+            header($name . ': ' . $value, false);
+        }
         return strlen($headerLine);
     });
     $GLOBALS['hz_hop'] = $hop;
@@ -322,15 +383,26 @@ foreach (UPSTREAM_IPS as $ip) {
     // (emitting a deprecation notice straight into the response). Keep the
     // handle alive; PHP reclaims it at request end.
     if ($ok !== false && $errno === 0) {
+        if ($isWidgetConfig) {
+            hz_widget_remember_upstream($ip);
+        }
         if ($buffer !== null) {
-            if ($status === 200 && $upstreamContentType !== '' && $cacheFile !== null) {
-                hz_store_widget_cache($cacheFile, $upstreamContentType, $buffer);
-                header('X-Hz-Widget-Cache: live');
-            } elseif ($status >= 500 && $hasStale && $cacheFile !== null) {
+            if ($status >= 500 && $hasStale && $cacheFile !== null) {
                 // Vercel is up but the API errored (e.g. a Supabase blip):
                 // a slightly stale config serves the landing page better.
                 if (hz_serve_widget_cache($cacheFile, 'stale')) {
                     exit;
+                }
+            }
+            http_response_code($status);
+            foreach ($widgetHeaders as $headerLine) {
+                header($headerLine, false);
+            }
+            if ($status === 200 && $upstreamContentType !== '' && $cacheFile !== null) {
+                $decoded = json_decode($buffer, true);
+                if (is_array($decoded) && isset($decoded['id'], $decoded['texts'], $decoded['methods'])) {
+                    hz_store_widget_cache($cacheFile, $upstreamContentType, $buffer);
+                    header('X-Hz-Widget-Cache: live');
                 }
             }
             echo $buffer;
@@ -341,10 +413,14 @@ foreach (UPSTREAM_IPS as $ip) {
         }
         exit;
     }
+    if ($isWidgetConfig) {
+        $position = array_search($ip, UPSTREAM_IPS, true);
+        hz_widget_remember_upstream(UPSTREAM_IPS[($position + 1) % count(UPSTREAM_IPS)]);
+    }
     if ($statusSent) {
         exit;
     }
-    if ($hasStale && $buffer !== null) {
+    if ($hasStale && $buffer !== null && $cacheFile !== null) {
         // First pinned IP is dead and a stale config exists: serve it now
         // (within one connect-timeout) instead of walking all addresses.
         if (hz_serve_widget_cache($cacheFile, 'stale')) {
@@ -355,7 +431,7 @@ foreach (UPSTREAM_IPS as $ip) {
 
 // Every Vercel address failed. A cached widget config (stale copy) still
 // serves the landing page prices; otherwise report the outage as before.
-if ($cacheFile !== null && hz_serve_widget_cache($cacheFile, 'stale')) {
+if ($hasStale && $cacheFile !== null && hz_serve_widget_cache($cacheFile, 'stale')) {
     exit;
 }
 

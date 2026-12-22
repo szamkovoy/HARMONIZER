@@ -1,8 +1,8 @@
 ---
 id: 02_modules/infra/spec
 title: Infra Spec
-version: 1.39
-updated: 2026-12-16
+version: 1.40
+updated: 2026-12-22
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/app/api/_utils/supabase.ts, _legacy_web/app/api/health/route.ts, _legacy_web/app/api/supabase-relay/[...path]/route.ts, services/netPath.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, eas.json, app.json, scripts/after-store-build.mjs, scripts/prefetch-rn-ios-artifacts.mjs, DEPLOY.md, sentry.client.config.ts, supabase/README.md, supabase/functions/_shared/supabase.ts, supabase/functions/reconcile-expired-memberships/index.ts, supabase/migrations/20260710023000_reconcile_expired_memberships.sql, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260914010000_cron_invokers_hardening.sql, supabase/migrations/20260914011000_function_grants_hardening.sql, supabase/migrations/20260914012000_welcome_candidates_stable.sql, plugins/with-ios-xcode26-archive.js, patches/react-native+0.81.5.patch]
 ---
@@ -51,6 +51,8 @@ code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/
 **PWA-остаток**
 
 - `_legacy_web/public/manifest.json` + ссылки из `layout` — ярлык/installability для web-shell; продуктовый клиент — Expo (см. `pwa.md`).
+
+- **REG.RU widget-config GET** (`deploy/reg-ru-harmonizer-proxy.php`, идентичная раздаваемая копия `_legacy_web/public/hz-hosting/proxy.php`): общий бюджет обращения к Vercel по всем IP 7 с только для `GET /api/widget/:id`, следующая попытка начинает с последнего рабочего IP либо следующего IP после транспортного сбоя; остальной трафик (включая checkout POST) не меняется. JSON буферизуется до завершения, libcurl распаковывает upstream-ответ, исходные Content-Encoding/Length не пересылаются. Кэш `hz-widget-v2-*` изолирует конфигурации по хэшу пути с query и IP посетителя (`REMOTE_ADDR`, без сырого IP в файле); fresh ≤60 с, stale ≤24 ч только при сбое, просроченный кэш не выдаётся. Без IP кэш не используется. Статический `/hz/widget.js` (включая `?v=…`) получает `Cache-Control: no-cache, must-revalidate` в `deploy/hz/.htaccess`; идентичная раздаваемая копия — `_legacy_web/public/hz-hosting/htaccess`. Контракт выбора шлюза — `account_web/spec.md` §3.4; выкладка hosting-копий — `DEPLOY.md`.
 
 ## 3. Внутренняя архитектура
 

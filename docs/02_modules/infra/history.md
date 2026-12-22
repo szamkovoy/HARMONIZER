@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.46
-updated: 2026-12-16
+version: 1.47
+updated: 2026-12-22
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-22 — REG.RU: изоляция геоконфигурации и бюджет GET виджетов
+
+Раньше кэш хэшировал только путь: клиенты с одинаковыми lang/tz могли получить результат чужой IP-геолокации. Теперь ключ v2 включает IP, кэш проверяет предел stale 24 ч; распакованный JSON буферизуется до конца, не выдаётся оборванное тело. Общий бюджет обращения к Vercel для конфигурационных GET — 7 с (вместо ожидания до 300 с на IP); запоминается последний рабочий IP или следующий после сбоя, чтобы короткий бюджет не блокировал поздние адреса навсегда. POST, webhook, DNS, SSL и остальные маршруты не изменены. Для `/hz/widget.js` добавлена обязательная revalidation через `.htaccess`, без смены URL при выпусках. Канонические и public PHP/.htaccess-копии идентичны; выкладка на REG.RU после Vercel — по `DEPLOY.md`.
 
 ## 2026-12-16 — Доставка тела ответа Supabase через реле
 

@@ -249,6 +249,30 @@ const METHOD_DATA = {
 };
 
 describe("widget payment method rows", () => {
+  it("uses the international card initially and switches the price to RUB on request", () => {
+    const host = renderMethods({
+      ...METHOD_DATA, defaultMethod: "int",
+      elements: [...METHOD_DATA.elements, { type: "price", visible: true }],
+    }, false);
+    const selected = () => findNode(host, (n) => n.className === "method on")?.children[1].textContent;
+    const price = () => findNode(host, (n) => n.className === "price")?.children[0].textContent;
+    expect(selected()).toBe("Международная карта");
+    expect(price()).toContain("€");
+    const russian = findNode(host, n => n.className === "method" && n.children[1]?.textContent === "Российская карта");
+    russian?.children[0]?.listeners.change?.[0]?.();
+    expect(selected()).toBe("Российская карта");
+    expect(price()).toContain("₽");
+  });
+
+  it("does not render a payment-method selector for a Russian-only response", () => {
+    const host = renderMethods({
+      ...METHOD_DATA, methods: ["ru"], defaultMethod: "ru",
+      elements: [...METHOD_DATA.elements, { type: "price", visible: true }],
+    }, true);
+    expect(methodLabels(host)).toEqual([]);
+    expect(findNode(host, (n) => n.className === "price")?.children[0].textContent).toContain("₽");
+  });
+
   it("lists the Russian card, the international card and PayPal when Apple Pay is unavailable", () => {
     const host = renderMethods(METHOD_DATA, false);
     expect(methodLabels(host)).toEqual(["Российская карта", "Международная карта", "PayPal"]);
@@ -490,6 +514,7 @@ function bootMountPage(opts: {
     URL,
     Intl,
     performance, Blob, btoa, setInterval, clearInterval,
+    AbortController,
     setTimeout,
     clearTimeout,
     fetch,
@@ -524,6 +549,46 @@ const WIDGET_CONFIG = {
 };
 
 describe("widget config fallbacks", () => {
+  it("starts the fallback after 1.5 s without waiting for the primary and cancels losers", async () => {
+    vi.useFakeTimers();
+    try {
+      const page = bootMountPage({
+        scriptAttrs: { "data-id": "w1", "data-lang": "ru", "data-api": "https://primary.test/hz" },
+        scriptSrc: "https://site.ru/hz/widget.js",
+        fetchImpl: (url) => url.startsWith("https://primary.test/")
+          ? new Promise(() => {})
+          : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(WIDGET_CONFIG) }),
+      });
+      expect(page.calls).toHaveLength(1);
+      vi.advanceTimersByTime(1499);
+      expect(page.calls).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      await flushMicrotasks();
+      expect(page.calls).toHaveLength(2);
+      expect(findNode(page.host as MiniNode, (node) => node.tag === "button")).toBeTruthy();
+      expect((page.calls[0].init as RequestInit).signal?.aborted).toBe(true);
+      vi.advanceTimersByTime(10000);
+      expect(page.calls).toHaveLength(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("times out even when every origin returns headers but stalls reading JSON", async () => {
+    vi.useFakeTimers();
+    try {
+      const page = bootMountPage({
+        scriptAttrs: { "data-id": "w1", "data-lang": "ru", "data-api": "https://primary.test" },
+        scriptSrc: "https://site.ru/hz/widget.js",
+        fetchImpl: () => Promise.resolve({ ok: true, status: 200, json: () => new Promise(() => {}) }),
+      });
+      await flushMicrotasks();
+      vi.advanceTimersByTime(11000);
+      await flushMicrotasks();
+      expect(page.calls).toHaveLength(3);
+      expect(findNode(page.host as MiniNode, (node) => node.className === "hz-loadfail")).toBeTruthy();
+      expect(page.calls.every(call => (call.init as RequestInit).signal?.aborted)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("tries data-api first and falls back to the next base when it fails", async () => {
     const page = bootMountPage({
       scriptAttrs: { "data-id": "w1", "data-lang": "ru", "data-api": "https://primary.test/hz" },

@@ -159,8 +159,9 @@ export async function listLavaProducts(options: { fresh?: boolean } = {}): Promi
 /** Оффер Lava по id вместе с продуктом, null если его нет у автора. */
 export async function findLavaOffer(
   offerId: string,
+  options: { timeoutMs?: number } = {},
 ): Promise<{ product: LavaProduct; offer: LavaOffer } | null> {
-  const products = await fetchLavaProducts();
+  const products = await fetchLavaProducts(options.timeoutMs);
   for (const product of products) {
     const offer = product.offers.find((o) => o.id === offerId);
     if (offer) return { product, offer };
@@ -178,12 +179,12 @@ export function lavaOfferPrice(
   return price ? price.amount : null;
 }
 
-async function fetchLavaProducts(): Promise<LavaProduct[]> {
+async function fetchLavaProducts(timeoutMs = 8000): Promise<LavaProduct[]> {
   if (productsCache && Date.now() - productsCache.at < PRODUCTS_TTL_MS) {
     return productsCache.data;
   }
   const res = await fetch(`${LAVA_API_BASE}/api/v2/products?feedVisibility=ALL&limit=100`, {
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { "X-Api-Key": requiredEnv("LAVATOP_API_KEY"), Accept: "application/json" },
   });
   const text = await res.text();

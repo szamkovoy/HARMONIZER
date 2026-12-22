@@ -90,19 +90,24 @@ export type WidgetOffer = {
 export async function resolveWidgetOffer(
   widget: LoadedWidget,
   country: string | null,
+  options: { method?: WidgetMethod; lavaTimeoutMs?: number } = {},
 ): Promise<WidgetOffer> {
   const catalog = widget.catalog;
   const out: WidgetOffer = { ru: null, int: null };
   if (!widget.active || !catalog?.active) return out;
   const mode = widget.config.paymentMode;
 
-  if (mode !== "int" && isPaymentProviderEnabled("yookassa") && catalog.currency === "RUB" && catalog.amount > 0) {
+  if (options.method !== "int" && mode !== "int" && isPaymentProviderEnabled("yookassa") && catalog.currency === "RUB" && catalog.amount > 0) {
     out.ru = { amount: catalog.amount, currency: "RUB" };
   }
 
-  if (mode !== "ru" && isPaymentProviderEnabled("lavatop") && catalog.lava_offer_id) {
+  // IP country, not the browser time zone: a Russian visitor with a foreign
+  // VPN egress must still be able to choose either card. An explicitly
+  // international-only widget has no Russian-card fallback by design.
+  const russianIp = (country ?? "").trim().toUpperCase() === "RU";
+  if (options.method !== "ru" && !russianIp && mode !== "ru" && isPaymentProviderEnabled("lavatop") && catalog.lava_offer_id) {
     try {
-      const found = await findLavaOffer(catalog.lava_offer_id);
+      const found = await findLavaOffer(catalog.lava_offer_id, { timeoutMs: options.lavaTimeoutMs });
       if (found) {
         const periodicity = catalog.product_kind === "subscription" ? "MONTHLY" : "ONE_TIME";
         const preferred = internationalCurrency(country);

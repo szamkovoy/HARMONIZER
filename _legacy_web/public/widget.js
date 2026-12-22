@@ -17,7 +17,7 @@
   "use strict";
 
   var LOCALES = ["ru", "en", "de", "fr", "it", "es", "pt", "nl"];
-  var WIDGET_SCRIPT_VERSION = 2026120502;
+  var WIDGET_SCRIPT_VERSION = 2026122201;
   var counter = 0;
   /** Shared by every copy of this script on the page. Not kept after reload. */
   var PAID_RETURN_SLOT = "__hzPaidReturnId";
@@ -98,6 +98,7 @@
 
   /** Per-origin timeouts and the background retry cadence for the config. */
   var CONFIG_TIMEOUT_MS = 8000;
+  var CONFIG_HEDGE_MS = 1500;
   var CHECKOUT_TIMEOUT_MS = 25000;
   var LOAD_RETRY_MS = 20000;
 
@@ -1330,36 +1331,69 @@
   }
 
   /**
-   * GET the widget config from the first API base that answers with a payload.
-   * `done(data, base)` — base is the answer that worked, null when all failed.
+   * Race only idempotent config GETs: give the primary a head start, then
+   * overlap the fallback paths rather than wait 8 s for each. The timeout
+   * covers the entire JSON body, including a stalled body after headers.
+   * Checkout POSTs retain their existing sequential behavior.
    */
   function loadWidgetConfig(bases, id, lang, expectsQuestion, done) {
     var index = 0;
+    var pending = 0;
+    var finished = false;
+    var hedgeTimer = null;
+    var cancellers = [];
+    function finish(data, base) {
+      if (finished) return;
+      finished = true;
+      if (hedgeTimer !== null) clearTimeout(hedgeTimer);
+      cancellers.forEach(function (cancel) { cancel(); });
+      done(data, base);
+    }
     function attempt() {
+      if (finished) return;
+      if (hedgeTimer !== null) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = null;
+      }
       if (index >= bases.length) {
-        done(null, null);
+        if (!pending) finish(null, null);
         return;
       }
-      var base = bases[index];
+      var base = bases[index++];
+      pending += 1;
       var url =
         base + "/api/widget/" + encodeURIComponent(id) +
         "?lang=" + encodeURIComponent(lang) + "&tz=" + encodeURIComponent(timeZone()) + "&v=" + WIDGET_SCRIPT_VERSION;
-      timedFetch(url, { cache: "no-store" }, CONFIG_TIMEOUT_MS)
+      var controller = typeof AbortController === "function" ? new AbortController() : null;
+      var settled = false;
+      var timer = setTimeout(function () {
+        complete(null);
+        if (controller) controller.abort();
+      }, CONFIG_TIMEOUT_MS);
+      cancellers.push(function () {
+        clearTimeout(timer);
+        if (!settled && controller) controller.abort();
+      });
+      function complete(data) {
+        if (settled || finished) return;
+        settled = true;
+        clearTimeout(timer);
+        pending -= 1;
+        if (data && data.id === id && data.texts && (!expectsQuestion || data.consultation === true)) {
+          finish(data, base);
+        } else if (index < bases.length) {
+          attempt();
+        } else if (!pending) {
+          finish(null, null);
+        }
+      }
+      if (index < bases.length) hedgeTimer = setTimeout(attempt, CONFIG_HEDGE_MS);
+      fetch(url, controller ? { cache: "no-store", signal: controller.signal } : { cache: "no-store" })
         .then(function (res) {
           return res.ok ? res.json() : null;
         })
-        .then(function (data) {
-          if (data && data.id === id && data.texts && (!expectsQuestion || data.consultation === true)) {
-            done(data, base);
-            return;
-          }
-          index += 1;
-          attempt();
-        })
-        .catch(function () {
-          index += 1;
-          attempt();
-        });
+        .then(complete)
+        .catch(function () { complete(null); });
     }
     attempt();
   }
@@ -1367,7 +1401,7 @@
   function mount(script) {
     var expectsQuestion = script.getAttribute("data-flow") === "consultation";
     if (script.getAttribute("data-hz-mounted")) {
-      if (!expectsQuestion || Number(script.getAttribute("data-hz-version")) >= WIDGET_SCRIPT_VERSION) return;
+      if (Number(script.getAttribute("data-hz-version")) >= WIDGET_SCRIPT_VERSION) return;
       var oldHost = script.nextElementSibling;
       if (oldHost && oldHost.classList.contains("harmonizer-widget")) {
         if (oldHost.__hzDispose) oldHost.__hzDispose();

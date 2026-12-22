@@ -99,12 +99,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
 
     const locale = resolveWidgetLocale(widget.config, asWidgetLocale(body.lang));
-    const geo = await resolveIpCountry(req.headers);
-    mark("geo");
-    const offer = await resolveWidgetOffer(widget, geo.country || null);
-    mark("offer");
     const method = body.method === "ru" || body.method === "int" ? body.method : null;
-    if (!method || !offer[method]) return widgetJson({ error: "unavailable" }, { status: 409 });
+    if (!method) return widgetJson({ error: "unavailable" }, { status: 409 });
+    // RUB checkout already knows the gateway and currency; neither external
+    // geolocation nor Lava prices are needed to create a YooKassa invoice.
+    const country = method === "int" ? (await resolveIpCountry(req.headers)).country || null : null;
+    mark("geo");
+    const offer = await resolveWidgetOffer(widget, country, { method });
+    mark("offer");
+    if (!offer[method]) return widgetJson({ error: "unavailable" }, { status: 409 });
 
     const since = new Date(Date.now() - RECENT_WINDOW_MS).toISOString();
     const { count: recent, error: recentErr } = await db

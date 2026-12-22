@@ -24,12 +24,15 @@ export const WIDGET_PUBLIC_ORIGIN = "https://harmonizer.zamkovoi.yoga";
  */
 export const WIDGET_SCRIPT_ORIGIN = "https://zamkovoi.yoga/hz";
 
-export const WIDGET_SCRIPT_VERSION = 2026120502;
+export const WIDGET_SCRIPT_VERSION = 2026122201;
+// Versioned path for admin preview/recorder on Vercel. Published landing
+// embeds must keep a stable URL regardless of internal script releases.
 export const WIDGET_SCRIPT_PATH = `/widget.js?v=${WIDGET_SCRIPT_VERSION}`;
+export const WIDGET_EMBED_PATH = "/widget.js";
 
 export function widgetEmbedCode(widgetId: string, lang: string, consultation = false): string {
   const flow = consultation ? ' data-flow="consultation"' : "";
-  return `<script src="${WIDGET_SCRIPT_ORIGIN}${WIDGET_SCRIPT_PATH}" data-id="${widgetId}" data-lang="${lang}" data-api="${WIDGET_SCRIPT_ORIGIN}"${flow} async></script>`;
+  return `<script src="${WIDGET_SCRIPT_ORIGIN}${WIDGET_EMBED_PATH}" data-id="${widgetId}" data-lang="${lang}" data-api="${WIDGET_SCRIPT_ORIGIN}"${flow} async></script>`;
 }
 
 export const WIDGET_ELEMENT_TYPES = [
