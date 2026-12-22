@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.158
+version: 3.159
 updated: 2026-12-22
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-22 — Кнопка урока встаёт под призывом «Кнопка ниже» и «по кнопке ниже», не только под «Нажмите кнопку…». `courses/spec.md`, `courses/history.md`.
 - 2026-12-22 — Письма 5 и 6 `male-strength`: кнопка под призывом, над подписью. Миграция `20261213042500` (раньше файл делил версию с `yoga-gi` `20261213042000`). `courses/spec.md`, `courses/history.md`.
 - 2026-12-22 — Разовый продукт «30 минут общения»: ЮKassa 3000 ₽, оффер Lava, письмо и виджет как у консультации. Миграция `20261222153000`. Docs `account_web`, `admin_panel`.
 - 2026-12-16 — Уточнены контракты после правки реле Supabase и cold start: сигнатура `recoverAuthSessionFromPersistedStorageWithRetries(canRecover?)`, защита `clearPersistedAuthSession`, игнорирование позднего пустого `INITIAL_SESSION` при safety-снимке, событие `auth:bootstrap_recovery_failed`, `timeoutMs` в `supabase:request_start`, внешний abort без пометки пути мёртвым, контракт `waitForSupabasePath()` / `502` при обрыве тела токена и полный парный список импортов `services/netPath.ts`. `infra/spec.md`, `infra/dependencies.md`, `profile/spec.md`, `profile/dependencies.md`.
