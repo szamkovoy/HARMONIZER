@@ -32,6 +32,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PaidProductTier } from "../../../modules/access/core/tiers";
+import { createServiceSupabase } from "../_utils/supabase";
 
 const LAVA_API_BASE = "https://gate.lava.top";
 
@@ -146,22 +147,52 @@ export type LavaProduct = {
 
 type LavaProductsResponse = { items?: LavaProduct[] };
 
-/** In-memory кэш списка продуктов Lava (TTL 10 мин) — цены меняются редко. */
-let productsCache: { at: number; data: LavaProduct[] } | null = null;
-const PRODUCTS_TTL_MS = 10 * 60 * 1000;
+const LAVA_CATALOG_ID = "current";
+/** Cron refreshes every 10 minutes; two extra minutes cover a late tick. */
+export const LAVA_CATALOG_CURRENT_MS = 12 * 60 * 1000;
 
-/** Все продукты автора в Lava (с офферами и ценами). fresh=true — мимо кэша. */
-export async function listLavaProducts(options: { fresh?: boolean } = {}): Promise<LavaProduct[]> {
-  if (options.fresh) productsCache = null;
-  return fetchLavaProducts();
+export class LavaCatalogUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LavaCatalogUnavailableError";
+  }
+}
+
+export function isLavaCatalogCurrent(fetchedAt: string | null | undefined, now = Date.now()): boolean {
+  if (!fetchedAt) return false;
+  const at = Date.parse(fetchedAt);
+  return Number.isFinite(at) && now - at <= LAVA_CATALOG_CURRENT_MS;
+}
+
+function catalogDb(db?: SupabaseClient): SupabaseClient {
+  return db ?? createServiceSupabase({ fetchTimeoutMs: 5_000 });
+}
+
+/** Current shared catalog. Page loads never call Lava and never treat a stale row as current. */
+async function readCurrentLavaProducts(db?: SupabaseClient): Promise<LavaProduct[]> {
+  const { data, error } = await catalogDb(db)
+    .from("lava_product_catalog")
+    .select("products, fetched_at")
+    .eq("id", LAVA_CATALOG_ID)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || !isLavaCatalogCurrent(data.fetched_at as string | null)) {
+    throw new LavaCatalogUnavailableError("Lava catalog is not current");
+  }
+  return Array.isArray(data.products) ? (data.products as LavaProduct[]) : [];
+}
+
+/** Все продукты автора из общего серверного кэша. `fresh` больше не ходит в Lava. */
+export async function listLavaProducts(_options: { fresh?: boolean } = {}): Promise<LavaProduct[]> {
+  return readCurrentLavaProducts();
 }
 
 /** Оффер Lava по id вместе с продуктом, null если его нет у автора. */
 export async function findLavaOffer(
   offerId: string,
-  options: { timeoutMs?: number } = {},
+  _options: { timeoutMs?: number } = {},
 ): Promise<{ product: LavaProduct; offer: LavaOffer } | null> {
-  const products = await fetchLavaProducts(options.timeoutMs);
+  const products = await readCurrentLavaProducts();
   for (const product of products) {
     const offer = product.offers.find((o) => o.id === offerId);
     if (offer) return { product, offer };
@@ -179,10 +210,7 @@ export function lavaOfferPrice(
   return price ? price.amount : null;
 }
 
-async function fetchLavaProducts(timeoutMs = 8000): Promise<LavaProduct[]> {
-  if (productsCache && Date.now() - productsCache.at < PRODUCTS_TTL_MS) {
-    return productsCache.data;
-  }
+async function fetchLavaProductsFromApi(timeoutMs = 8000): Promise<LavaProduct[]> {
   const res = await fetch(`${LAVA_API_BASE}/api/v2/products?feedVisibility=ALL&limit=100`, {
     signal: AbortSignal.timeout(timeoutMs),
     headers: { "X-Api-Key": requiredEnv("LAVATOP_API_KEY"), Accept: "application/json" },
@@ -190,9 +218,63 @@ async function fetchLavaProducts(timeoutMs = 8000): Promise<LavaProduct[]> {
   const text = await res.text();
   if (!res.ok) throw new Error(`Lava products HTTP ${res.status}: ${text.slice(0, 300)}`);
   const data = JSON.parse(text) as LavaProductsResponse;
-  const items = data.items ?? [];
-  productsCache = { at: Date.now(), data: items };
-  return items;
+  return data.items ?? [];
+}
+
+export type LavaCatalogRefreshResult = {
+  ok: boolean;
+  count?: number;
+  fetchedAt?: string;
+  error?: string;
+  keptPrevious: boolean;
+};
+
+/** Background refresh. A failed Lava call keeps the last successful products and fetched_at. */
+export async function refreshLavaCatalog(db: SupabaseClient): Promise<LavaCatalogRefreshResult> {
+  const attemptedAt = new Date().toISOString();
+  try {
+    const products = await fetchLavaProductsFromApi();
+    const { error } = await db.from("lava_product_catalog").upsert({
+      id: LAVA_CATALOG_ID,
+      products,
+      fetched_at: attemptedAt,
+      last_attempt_at: attemptedAt,
+      last_error: null,
+      updated_at: attemptedAt,
+    });
+    if (error) throw error;
+    return { ok: true, count: products.length, fetchedAt: attemptedAt, keptPrevious: false };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const existing = await db
+      .from("lava_product_catalog")
+      .select("id, fetched_at")
+      .eq("id", LAVA_CATALOG_ID)
+      .maybeSingle();
+    if (existing.error) throw existing.error;
+    if (existing.data) {
+      const { error } = await db
+        .from("lava_product_catalog")
+        .update({ last_attempt_at: attemptedAt, last_error: message, updated_at: attemptedAt })
+        .eq("id", LAVA_CATALOG_ID);
+      if (error) throw error;
+    } else {
+      const { error } = await db.from("lava_product_catalog").insert({
+        id: LAVA_CATALOG_ID,
+        products: [],
+        fetched_at: null,
+        last_attempt_at: attemptedAt,
+        last_error: message,
+        updated_at: attemptedAt,
+      });
+      if (error) throw error;
+    }
+    return {
+      ok: false,
+      error: message,
+      keptPrevious: Boolean(existing.data?.fetched_at),
+    };
+  }
 }
 
 /**
@@ -208,7 +290,7 @@ export async function resolveLavaPrice(
   periodicity: LavaPeriodicity = "MONTHLY",
 ): Promise<{ amount: number; currency: LavaCurrency } | null> {
   const offerId = await resolveLavaOfferIdByName(db, tier, locale);
-  const products = await fetchLavaProducts();
+  const products = await readCurrentLavaProducts(db);
   for (const product of products) {
     const offer = product.offers.find((o) => o.id === offerId);
     if (!offer) continue;

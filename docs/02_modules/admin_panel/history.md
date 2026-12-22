@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.18
-updated: 2026-12-22
+version: 1.19
+updated: 2026-12-23
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-23 — Цены Lava из общего кэша
+
+Каталог продуктов и список офферов читают `lava_product_catalog` и не ждут ответ Lava при открытии страницы. Просроченный кэш не показывается как текущая цена.
 
 ## 2026-12-22 — 30 минут общения
 

@@ -4,12 +4,11 @@ import { summarizeLavaOffer } from "../payment-catalog/catalogItem";
 
 export const runtime = "nodejs";
 
-/** Все офферы автора в Lava (для привязки к продукту каталога). ?fresh=1 — мимо кэша. */
+/** Все офферы автора из общего кэша каталога. Страница не ждёт ответ Lava. */
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
-    const fresh = new URL(req.url).searchParams.get("fresh") === "1";
-    const products = await listLavaProducts({ fresh });
+    const products = await listLavaProducts();
     const offers = products.flatMap((product) =>
       product.offers.map((offer) => summarizeLavaOffer(product, offer)),
     );

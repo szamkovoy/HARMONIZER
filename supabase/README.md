@@ -71,6 +71,7 @@ supabase db execute --file supabase/seed.sql
 ```cron
 0 * * * *      precompute_global_recommendations_hourly   → invoke_precompute_global_recommendations
 */10 * * * *   precompute_daily_forecasts_every_10m       → invoke_precompute_daily_forecasts (peek RPC → HTTP только при кандидатах)
+*/10 * * * *   refresh_lava_catalog_every_10m             → invoke_refresh_lava_catalog (Vercel `/api/cron/lava-catalog`)
 15 * * * *     cleanup_expired_stories_hourly             → invoke_cleanup_expired_stories
 20 * * * *     reconcile_expired_memberships_hourly       → invoke_reconcile_expired_memberships
 35 * * * *     cleanup_unconfirmed_auth_users_hourly      → cleanup_unconfirmed_auth_users (OTP ghosts >1h)

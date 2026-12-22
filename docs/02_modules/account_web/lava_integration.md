@@ -1,8 +1,8 @@
 ---
 id: 02_modules/account_web/lava_integration
 title: Lava.top Payment Integration
-version: 1.13
-updated: 2026-11-14
+version: 1.14
+updated: 2026-12-23
 depends_on: [02_modules/account_web/spec, 02_modules/subscription/spec, 02_modules/i18n/spec]
 code_refs:
   [
@@ -13,6 +13,8 @@ code_refs:
     _legacy_web/app/api/account/webhooks/lava/route.ts,
     _legacy_web/app/api/account/lavaReconcile.ts,
     _legacy_web/app/api/cron/lava-reconcile/route.ts,
+    _legacy_web/app/api/cron/lava-catalog/route.ts,
+    supabase/migrations/20261223010000_lava_product_catalog_cache.sql,
     _legacy_web/app/api/account/overview-data.ts,
     modules/account/core/purchasesClient.ts,
     web_cabinet/cabinet/index.html,
@@ -36,7 +38,7 @@ code_refs:
 | --- | --- | --- |
 | POST | `/api/v3/invoice` | Основной способ создать счёт (подписка и разовая покупка). Body: `{ email, offerId, currency, periodicity, buyerLanguage, successful_return_url?, failure_return_url?, cancel_return_url?, paymentProvider?, paymentMethod? }`. `paymentProvider`: `UNLIMINT` или `PAYPAL`, только EUR/USD; для RUB поле не передаём. Apple Pay — только `ONE_TIME` не в RUB: `paymentProvider: UNLIMINT` и `paymentMethod: APPLE_PAY`. Цена из карточки оффера, `amount` от клиента не шлём. Ответ: `{ id, status, amountTotal, paymentUrl }`. `id` = contractId (он же `parentContractId` рекуррентных платежей). |
 | POST | `/api/v2/invoice` | Запасной вызов, если v3 ответил не-2xx и тело не содержит отказ по email (`incorrect email`). То же тело, провайдер в `paymentMethod`. Apple Pay при откате на v2 уходит обычной картой, без способа. В лог пишется `[lava] v3 invoice failed, falling back to v2` со статусом и началом тела. |
-| GET | `/api/v2/products?feedVisibility=ALL&limit=100` | Список продуктов с офферами и ценами. Источник правды для цен. **`feedVisibility=ALL` обязателен**: по умолчанию возвращаются только продукты, видимые в общей ленте, а разовые товары (вебинар/книга) опубликованы как «Доступ только по ссылке» и без параметра не попадают в ответ. Ответ: `{ items: [{ id, title, description, offers: [{ id, name, prices: [{ currency, amount, periodicity }] }] }] }`. Кэшируется сервером 10 мин. |
+| GET | `/api/v2/products?feedVisibility=ALL&limit=100` | Список продуктов с офферами и ценами. Источник правды для цен. **`feedVisibility=ALL` обязателен**: по умолчанию возвращаются только продукты, видимые в общей ленте, а разовые товары (вебинар/книга) опубликованы как «Доступ только по ссылке» и без параметра не попадают в ответ. Ответ: `{ items: [{ id, title, description, offers: [{ id, name, prices: [{ currency, amount, periodicity }] }] }] }`. Cron раз в 10 минут пишет ответ в `lava_product_catalog`. Страницы читают этот кэш и не вызывают Lava. Каталог текущий 12 минут после успешного обновления; при сбое хранится последняя успешная копия, но просроченные цены не выдаются как актуальные. |
 | GET | `/api/v1/subscriptions/{id}` | Статус подписки и история фактических списаний по id первого инвойса (наш `contract_id` / `parentContractId`). Ответ: `{ id, status, subscriptionStatus: ACTIVE\|FAILED\|…, datetime, cancelledAt?, terminatedAt?, recurrentPayments: [{ id, datetime, status: COMPLETED\|FAILED, amount, currency, fee }], buyer, receipt }`, списания новее первыми (форма подтверждена на live-API 2026-11-17). Используется сверкой продлений, чей вебхук не дошёл. Список инвойсов `GET /api/v2/invoices` для сверки не используется: query-параметры (`parentInvoiceId`, `limit`) игнорируются, дефолтная страница 20 записей. |
 | DELETE | `/api/v1/subscriptions?contractId=&email=` | Отмена подписки. 404 = уже отменена (не ошибка для нас). |
 

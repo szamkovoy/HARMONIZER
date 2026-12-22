@@ -62,6 +62,13 @@ describe("widget payment gateway isolation", () => {
     expect(availableMethods(await resolveWidgetOffer(widget, "DE", { lavaTimeoutMs: 2000 }))).toEqual(["ru"]);
   });
 
+  it("still supplies the Russian form on a cold cache without waiting for Lava", async () => {
+    vi.mocked(findLavaOffer).mockRejectedValue(new Error("Lava catalog is not current"));
+    const started = Date.now();
+    expect(availableMethods(await resolveWidgetOffer(widget, "DE"))).toEqual(["ru"]);
+    expect(Date.now() - started).toBeLessThan(200);
+  });
+
   it("never looks up Lava when a foreign visitor chooses Russian checkout", async () => {
     const offer = await resolveWidgetOffer(widget, null, { method: "ru" });
     expect(availableMethods(offer)).toEqual(["ru"]);

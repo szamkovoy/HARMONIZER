@@ -43,6 +43,7 @@ Landing payment widgets no longer depend on the proxy for the script itself. Fil
 - `widget.js` — a copy of `_legacy_web/public/widget.js`, served by Apache straight from disk (no PHP, no Vercel). Re-upload this copy whenever `widget.js` changes in the repo.
 - `proxy.php` — the same `deploy/reg-ru-harmonizer-proxy.php` (auto-detects the `/hz` prefix).
 - `.htaccess` — `deploy/hz/.htaccess`; routes `/hz/api/*` to `proxy.php` and sets `Cache-Control: no-cache, must-revalidate` for `widget.js` (including old query strings), never touches the WordPress site.
+- nginx on `zamkovoi.yoga` must not list `js` among static extensions. Otherwise nginx serves `widget.js` itself and the `.htaccess` header never appears. Do not change DNS or SSL for this. After a hosting change, check `Cache-Control: no-cache, must-revalidate` on `https://zamkovoi.yoga/hz/widget.js` and on old `?v=` URLs.
 
 Copy the current embed from the widget editor. Example for a payment-only widget:
 

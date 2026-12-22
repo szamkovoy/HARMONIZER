@@ -46,9 +46,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const { geo } = geoResult;
     const country = geo.country || null;
     const offerStarted = Date.now();
-    // A public page must not wait for the full Lava checkout/catalog timeout.
-    // If Lava is unavailable, the independently available RUB form still works.
-    const offer = await resolveWidgetOffer(widget, country, { lavaTimeoutMs: 2_000 });
+    // International prices come from the shared catalog cache, not a live Lava call.
+    // If the cache is empty or stale, the independently available RUB form still works.
+    const offer = await resolveWidgetOffer(widget, country);
     const methods = availableMethods(offer);
     const preferred = defaultWidgetMethod({ country, timeZone: url.searchParams.get("tz") });
     const defaultMethod = methods.includes(preferred) ? preferred : (methods[0] ?? null);

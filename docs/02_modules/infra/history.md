@@ -1,11 +1,15 @@
 ---
 id: 02_modules/infra/history
 title: Infra History
-version: 1.47
-updated: 2026-12-22
+version: 1.48
+updated: 2026-12-23
 depends_on: [01_foundation/repository_structure, 01_foundation/tech_stack]
 code_refs: [_legacy_web/app/layout.tsx, _legacy_web/next.config.ts, _legacy_web/instrumentation.ts, _legacy_web/sentry.server.config.ts, _legacy_web/app/api/_utils/monitoring.ts, _legacy_web/public/manifest.json, _legacy_web/package.json, .vercelignore, package.json, sentry.client.config.ts, supabase/README.md, supabase/migrations/20260721010000_ensure_harmonizer_cron_watchdog.sql, supabase/migrations/20260724190000_cleanup_stale_notification_deliveries.sql]
 ---
+
+## 2026-12-23 — nginx пропускает widget.js в Apache; cron общего каталога Lava
+
+`.htaccess` не влиял на `/hz/widget.js`, потому что nginx отдавал `.js` сам и не ставил `Cache-Control`. Из списка статики сайта `zamkovoi.yoga` убрано расширение `js`: Apache отдаёт скрипт, заголовок `no-cache, must-revalidate` появляется на постоянном URL и на старых `?v=`. DNS и SSL не менялись. Миграция `20261223010000` добавляет таблицу `lava_product_catalog` и job `refresh_lava_catalog_every_10m`.
 
 ## 2026-12-22 — REG.RU: изоляция геоконфигурации и бюджет GET виджетов
 
