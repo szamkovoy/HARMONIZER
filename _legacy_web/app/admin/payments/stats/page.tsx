@@ -54,6 +54,7 @@ const TIER_LABELS: Record<string, string> = {
   diagnostics: "Диагностика",
   consultation: "Консультация",
   healing_session: "Целительная сессия",
+  talk_30: "30 минут общения",
 };
 
 const SCROLL_LIST_CLASS =

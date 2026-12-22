@@ -11,7 +11,8 @@ export type CatalogTier =
   | "yoga_course"
   | "diagnostics"
   | "consultation"
-  | "healing_session";
+  | "healing_session"
+  | "talk_30";
 
 export type PaymentCatalogRow = {
   provider: string;

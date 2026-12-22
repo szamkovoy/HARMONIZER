@@ -35,7 +35,7 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
   const markdown=email.markdown.replaceAll('{first_name}','{{name}}');
   const fragments=emailFragments(markdown);
   const textFragments=fragments.filter(item=>item.type==='text');
-  const buttonFragment=textFragments.find(item=>item.markdown.includes('Нажмите кнопку ниже'))??textFragments.at(-1);
+  const buttonFragment=textFragments.find(item=>item.markdown.includes('Нажмите кнопку ниже')||/^Кнопка ниже /m.test(item.markdown)||item.markdown.includes('по кнопке ниже'))??textFragments.at(-1);
   const buttonIndex=fragments.indexOf(buttonFragment);
   const deferButton=buttonIndex>=0&&fragments[buttonIndex+1]?.type==='image';
   let textCount=0;let imageCount=0;
@@ -59,7 +59,7 @@ export function generateCourseImportSql(course,{replaceEmails=false,replaceLesso
    }else{
     textCount+=1;
     let html=course.slug==='planet-love'||course.slug==='creative-power'?courseEmailMarkdownHtml(fragment.markdown):courseMarkdownHtml(fragment.markdown);
-    const spaced=(course.slug==='make-dream'&&lessonPosition>=3)||['planet-love','creative-power','yoga-36-steps','soul-path'].includes(course.slug);
+    const spaced=(course.slug==='make-dream'&&lessonPosition>=3)||['planet-love','creative-power','yoga-36-steps','soul-path','yoga-gi'].includes(course.slug);
     const farewellAfterDeferredButton=deferButton&&fragments[fi-1]?.type==='image'&&fragments[fi-2]===buttonFragment;
     if(spaced){
      if(fragments[fi+1]?.type==='image')html+=INLINE_IMAGE_TEXT_SPACER;

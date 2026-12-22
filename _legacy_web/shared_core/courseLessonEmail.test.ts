@@ -40,6 +40,29 @@ describe('Russian lesson email link',()=>{
   expect(result).toContain('>Перейти к уроку</a>');
   expect(result).toContain('background:#DC403B');
  });
+ it('puts the button under a varied call to action, before the rest of the letter',()=>{
+  const html=courseMarkdownHtml('Нажмите кнопку ниже и откройте седьмой урок в браузере, или посмотрите его в Гармонизаторе на вкладке «День».\n\nДанный курс стремительно движется к завершению.');
+  const result=prepareCourseLessonEmailHtml(html,'yoga-gi-07');
+  const button=courseLessonButtonHtml(COURSE_LESSON_URL_PLACEHOLDER,'yoga-gi-07');
+  expect(result).toContain('«День».</p><p></p>'+button+'<p></p><p>Данный курс стремительно движется к завершению.</p>');
+  expect(result).toContain('background:#D96459');
+  expect(result.match(/\{\{course_lesson_url\}\}/g)).toHaveLength(1);
+ });
+ it('puts the button under «по кнопке ниже» wording',()=>{
+  const html=courseMarkdownHtml('Откройте шестой урок в браузере по кнопке ниже, или посмотрите его в Гармонизаторе на вкладке «День».\n\nДышите с удовольствием!\nСергей Замковой');
+  const result=prepareCourseLessonEmailHtml(html,'male-strength-06');
+  const button=courseLessonButtonHtml(COURSE_LESSON_URL_PLACEHOLDER,'male-strength-06');
+  expect(result).toContain('«День».</p><p></p>'+button+'<p></p>');
+  expect(result).toContain('<p>Дышите с удовольствием!<br>Сергей Замковой</p>');
+ });
+ it('puts the button under a «Кнопка ниже» call to action',()=>{
+  const html=courseMarkdownHtml('Кнопка ниже откроет третий урок в браузере; альтернативно посмотрите его в Гармонизаторе на вкладке «День».\n\nЖивите с удовольствием!\nСергей Замковой');
+  const result=prepareCourseLessonEmailHtml(html,'male-strength-03');
+  const button=courseLessonButtonHtml(COURSE_LESSON_URL_PLACEHOLDER,'male-strength-03');
+  expect(result).toContain('«День».</p><p></p>'+button+'<p></p>');
+  expect(result).toContain('<p>Живите с удовольствием!<br>Сергей Замковой</p>');
+  expect(result).toContain('background:#D96459');
+ });
  it('adds one blank line above and below the button when the letter has neither',()=>{
   const html='<p>Нажмите кнопку ниже, чтобы открыть второй урок в браузере, или посмотрите его в Гармонизаторе на вкладке «День».</p><p>Здоровья!</p>';
   const result=prepareCourseLessonEmailHtml(html);

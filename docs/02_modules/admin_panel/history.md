@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.17
-updated: 2026-12-04
+version: 1.18
+updated: 2026-12-22
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-22 — 30 минут общения
+
+В каталоге, платежах и статистике продукт `talk_30` подписан «30 минут общения».
 
 ## 2026-12-05 — Прослушивание вопросов в админке
 

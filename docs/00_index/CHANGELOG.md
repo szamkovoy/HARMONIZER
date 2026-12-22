@@ -1,14 +1,16 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.157
-updated: 2026-12-16
+version: 3.158
+updated: 2026-12-22
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-22 — Письма 5 и 6 `male-strength`: кнопка под призывом, над подписью. Миграция `20261213042500` (раньше файл делил версию с `yoga-gi` `20261213042000`). `courses/spec.md`, `courses/history.md`.
+- 2026-12-22 — Разовый продукт «30 минут общения»: ЮKassa 3000 ₽, оффер Lava, письмо и виджет как у консультации. Миграция `20261222153000`. Docs `account_web`, `admin_panel`.
 - 2026-12-16 — Уточнены контракты после правки реле Supabase и cold start: сигнатура `recoverAuthSessionFromPersistedStorageWithRetries(canRecover?)`, защита `clearPersistedAuthSession`, игнорирование позднего пустого `INITIAL_SESSION` при safety-снимке, событие `auth:bootstrap_recovery_failed`, `timeoutMs` в `supabase:request_start`, внешний abort без пометки пути мёртвым, контракт `waitForSupabasePath()` / `502` при обрыве тела токена и полный парный список импортов `services/netPath.ts`. `infra/spec.md`, `infra/dependencies.md`, `profile/spec.md`, `profile/dependencies.md`.
 - 2026-12-16 — Реле Supabase отправляет распакованный JSON с корректными заголовками. Первый запрос токена дожидается выбора пути, восстановление сессии выполняется без параллельных запусков. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
 - 2026-12-16 — Маркетинговая версия клиента обновлена с `1.3.1` до `1.3.2` (`app.json`, `package.json`, `package-lock.json`, `DEPLOY.md`; `versionCode`/`buildNumber` без изменений). `infra/spec.md`, `infra/history.md`.
@@ -16,6 +18,13 @@ code_refs: [docs/_proposal.md]
 - 2026-12-16 — Вкладка «День»: у предложенной асаны есть «Открыть на ТВ», как в каталоге. `app/(tabs)/day.tsx`, `practices/spec.md`, `daily_forecast/spec.md`, `docs/remote-play/README.md`.
 - 2026-12-16 — Уточнена документация прямого API-origin и Supabase relay: добавлены точки входа в `MAP.md`, парные зависимости (`infra`/`profile`/`communicator`), контракт `getCommunicatorApiBaseUrl()` (`communicator/spec.md`, `communicator/history.md`), вызов `onAppForeground`/`relayed` (`profile/spec.md`) и детали `services/netPath.ts`, `GET /api/health`, `/api/supabase-relay/*` (методы, коды, `1xx–4xx`, `maxDuration = 60`, регион `dub1`, env) в `infra/spec.md`.
 - 2026-12-16 — РФ без VPN: прямой путь сначала (Vercel/Supabase напрямую для зарубежных и VPN), при душении Cloudflare Supabase-запросы SDK идут через `/api/supabase-relay/*`; cold start больше не висит 2–4 минуты. `services/netPath.ts`, `AUTH_FETCH_TIMEOUT_MS` 15→8 с. `infra/spec.md`, `infra/history.md`, `profile/spec.md`, `profile/history.md`, `DEPLOY.md`.
+- 2026-12-13 — Письма 2, 4 и 5 `yoga-gi`: кнопка «Перейти к уроку» под призывом, над подписью. Миграция `20261213042000`. `courses/spec.md`, `courses/history.md`.
+- 2026-12-13 — Письмо 6 `yoga-gi`: кнопка «Перейти к уроку» под призывом, над подписью. Миграция `20261213041000`. `courses/spec.md`, `courses/history.md`.
+- 2026-12-13 — Письмо 7 `yoga-gi`: кнопка «Перейти к уроку» под призывом, над списком курсов. Миграция `20261213022000`. `courseLessonEmail.ts`, `courses/spec.md`, `courses/history.md`.
+- 2026-12-12 — Импорт курса `yoga-gi` («Йога для ЖКТ»): 8 уроков, 8 писем. Миграция `20261212235000`. `courses/spec.md`, `courses/history.md`.
+- 2026-12-13 — `male-strength` уроки 3–6: кнопка письма под CTA; CTA-варианты в `courseLessonEmail`. Миграции `20261213040000`, `20261213041500`, `20261213042500`; `courses/history.md`.
+- 2026-12-12 — Импорт практикума `male-strength` («Мужская сила»): 8 уроков, 8 писем. Миграции `20261212200000`, `20261212200100`. `courses/spec.md`, `courses/history.md`, `courseLessonEmail.ts`.
+- 2026-12-12 — Импорт практикума `month-neck` («Месяц здоровья шеи»): 12 практик, 12 писем. Миграция `20261212163000`. `courses/spec.md`, `courses/history.md`.
 - 2026-12-11 — Повседневная папка Cursor стоит на `main`. Commit & Push отсюда обновляет настоящий сайт. Вторая папка кодекса не затирается и сама на сайт не попадает.
 - 2026-12-11 — В рабочую ветку возвращены переключатель «Вопрос / Оплата», возобновление долгой загрузки и плеер голосового вопроса. Правила выпуска описывают один источник Production — коммиты в `main`.
 - 2026-12-10 — Виджет «Книга» для лендингов: оплата на email открывает книгу в Гармонизаторе у того же аккаунта. Миграция `20261209230850`. `account_web/spec.md`, `book/spec.md`.

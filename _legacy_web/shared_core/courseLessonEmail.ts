@@ -26,6 +26,9 @@ const LESSON_BUTTONS:Record<string,readonly [string,string]>={
 };
 for(let step=1;step<=36;step++)LESSON_BUTTONS[`yoga-36-steps-${String(step).padStart(2,'0')}`]=['Перейти к уроку','#0f65a3'];
 for(let step=1;step<=33;step++)LESSON_BUTTONS[`soul-path-${String(step).padStart(2,'0')}`]=[step===32?'Посмотреть эпилог':'Перейти к уроку','#DC403B'];
+for(let step=1;step<=12;step++)LESSON_BUTTONS[`month-neck-${String(step).padStart(2,'0')}`]=['Перейти к практике...','#3a77b5'];
+for(let step=1;step<=8;step++)LESSON_BUTTONS[`male-strength-${String(step).padStart(2,'0')}`]=['Перейти к уроку','#D96459'];
+for(let step=1;step<=8;step++)LESSON_BUTTONS[`yoga-gi-${String(step).padStart(2,'0')}`]=['Перейти к уроку','#D96459'];
 const DEFAULT_BUTTON:readonly [string,string]=['Открыть урок','#569c19'];
 function buttonOf(lessonId?:string):readonly [string,string] {
  const found=lessonId?LESSON_BUTTONS[lessonId]:undefined;
@@ -50,7 +53,7 @@ export function courseEmailButtonBlockHtml(href:string,label:string,color:string
 }
 const DAY_QUOTE='(?:[«»„“"]|&quot;|&#34;|&laquo;|&raquo;)';
 const OLD_DAY_INVITATION=new RegExp('(?:Первый |Третий )?(?:[Уу]рок(?: \\d+)?|Видео|Данная практика) (?:уже )?(?:ждёт вас|ожидает вас|доступен (?:вам|Вам))(?: в Гармонизаторе[^<.!?]*'+DAY_QUOTE+'День'+DAY_QUOTE+'| во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора)|Он уже доступен вам во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора| - который уже доступен Вам во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора| Этот урок уже доступен во вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+' Гармонизатора\\.');
-const CALL_TO_ACTION=new RegExp('Нажмите кнопку(?: ниже, чтобы открыть|, чтобы) [\\s\\S]+?вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+'\\.');
+const CALL_TO_ACTION=new RegExp('(?:Нажмите кнопку(?: ниже|, чтобы)|Кнопка ниже|по кнопке ниже)[\\s\\S]+?вкладке '+DAY_QUOTE+'День'+DAY_QUOTE+'\\.');
 const EDITOR_BLANK_SPACER='<p style="margin:0;padding:0;line-height:1.55;height:1.55em;font-size:16px !important;font-family:Arial,Helvetica,sans-serif;">&nbsp;</p>';
 function leadingBlankParagraphLength(html:string):number {
   const match=/^<p\b[^>]*>\s*(?:<br\s*\/?>|&nbsp;|\u00a0|\s)*<\/p>/i.exec(html);
