@@ -1,8 +1,8 @@
 ---
 id: 02_modules/account_web/dependencies
 title: Account Web Dependencies
-version: 1.25
-updated: 2026-12-25
+version: 1.26
+updated: 2026-12-24
 depends_on: [02_modules/account_web/spec]
 code_refs:
   [
@@ -30,6 +30,7 @@ code_refs:
 - **ЮKassa (внешний)** — `api.yookassa.ru/v3`: create payment (redirect; подписки с `save_payment_method`, 403 → retry без save; тариф возвращается на `/pay/return`, статус читаем GET payment), charge saved method, GET payment, POST refund (админка); уведомления на `/api/account/webhooks/yookassa` (+ `refund.succeeded`). Цены RUB — `payment_catalog`. Выбор — `resolvePaymentGateway({ country })` (`PAYMENT_YOOKASSA_ENABLED` + `REGION`). Cron `/api/cron/yookassa-renewals`. Cancel/wipe → methods `inactive`. Fee 2.5% (`YANDEX_GATEWAY_FEE_RATE`). Ops: `docs/04_workspace/payment_gateways.md`.
 - **Supabase Edge Function `hz-proxy` (2026-11-17)** — публичный запасной путь виджетов лендингов: `https://<project-ref>.supabase.co/functions/v1/hz-proxy/api/widget/*` → `harmonizer-ten.vercel.app` (только `/api/widget/*`, метод/тело/заголовки насквозь, IP посетителя как `X-Harmonizer-Client-Ip`). `widget.js` обращается к нему автоматически при сбое основной базы (`data-api`, обычно `https://zamkovoi.yoga/hz`) либо через 1,5 с ожидания валидной GET-конфигурации; POST не распараллеливается. REG.RU-кэш конфигураций разделён по адресу запроса и IP посетителя (см. `infra/spec.md`, `DEPLOY.md`). Изменения функций — `supabase functions deploy hz-proxy` (CLI v2; в v3 сначала миграция `config.toml` с `[inbucket]` на `[local_smtp]`).
 - **FX-источники (внешние, settlement)** — Т-Банк `GET https://api.tinkoff.ru/v1/currency_rates` (категория `DebitCardsOperations`); ЦБ через `https://www.cbr-xml-daily.ru/daily_json.js`. Цепочка T-Bank → CBR; суточный кэш `fx_daily_quotes` (дата по Москве); при сбое Т-Банка в этот день — только ЦБ до завтра. Результаты — `payment_settlements` + net-колонки на `payment_contracts`.
+- **`courses`** — после оплаты `tier=course` вызываются `prepare_course_purchase` и `startPreparedCourse`, затем `runCourseEmails`; возврат — `revoke_course_purchase`. Обычная автоцепочка без slug курса — `enrollContactManual` из `marketing_email`.
 
 ## 2. От него зависят
 

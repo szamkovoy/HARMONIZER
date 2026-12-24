@@ -1,8 +1,8 @@
 ---
 id: 02_modules/account_web/lava_integration
 title: Lava.top Payment Integration
-version: 1.15
-updated: 2026-12-23
+version: 1.16
+updated: 2026-12-24
 depends_on: [02_modules/account_web/spec, 02_modules/subscription/spec, 02_modules/i18n/spec]
 code_refs:
   [
@@ -151,7 +151,7 @@ offerId не секретны; хранятся в `payment_offers` (БД), не
 
 - ~~Разовая оплата вебинара~~ — реализовано (ONE_TIME, `kind:"webinar"`, `product_ref=webinarId`, регистрация вебхуком).
 - ~~Прямая покупка книги через checkout~~ — реализовано (ONE_TIME, `kind:"book"`, `product_ref=null`, модалка благодарности через `purchases/last`). Читалка книги в приложении (чтение с любого устройства + скачивание файла) — следующий этап; покупка уже фиксируется в БД.
-- Курсы/интенсивы: в кабинете — комбобокс «Месячный интенсив» (m1..m7) с кнопкой «Подробнее» → внешние ссылки `https://zamkovoi.yoga/m1..m7`. Прямая покупка курсов через Lava — задел (`tier=course:<id>`).
+- Курсы/интенсивы: восемь месячных курсов продаются с виджета лендинга (`tier=course`, `product_ref` = slug, оффер Lava на строке `payment_catalog`). В кабинете покупки курсов нет; интенсивы по-прежнему ведут на внешние ссылки `https://zamkovoi.yoga/m1..m7`.
 - Годовая периодичность: в Lava включить цену «Год» в оффере; добавить выбор месяц/год в кабинете + `periodicity` в checkout.
 - Ответ поддержки Lava о параллельных активных контрактах одного клиента на разных офферах (наша механика уже отменяет старую подписку при активации новой).
 - Переключатель «Lava ↔ российский эквайринг»: заложен как `purchase.mode` (`checkout`/`link`) в `overview`; остаётся тестовый тумблер + url из env для `mode:"link"` при `currency==="RUB"`.

@@ -1,10 +1,10 @@
 ---
 id: 02_modules/courses/spec
 title: Courses
-version: 1.5
-updated: 2026-12-25
+version: 1.6
+updated: 2026-12-24
 depends_on: [02_modules/profile/spec, 02_modules/marketing_email/spec, 02_modules/practices/spec, 02_modules/infra/spec, 02_modules/i18n/spec, 02_modules/admin_panel/spec]
-code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, modules/courses/CourseCards.tsx, "app/course/[id].tsx", _legacy_web/shared_core/courses.ts, _legacy_web/app/api/_utils/courseService.ts, _legacy_web/app/api/_utils/courseSchedule.ts, _legacy_web/app/api/_utils/courseMailRunner.ts, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
+code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, modules/courses/CourseCards.tsx, "app/course/[id].tsx", _legacy_web/shared_core/courses.ts, _legacy_web/app/api/_utils/courseService.ts, _legacy_web/app/api/_utils/courseSchedule.ts, _legacy_web/app/api/_utils/courseMailRunner.ts, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql, supabase/migrations/20261225020000_course_payment_catalog.sql]
 ---
 
 ## 1. Назначение
@@ -63,7 +63,7 @@ Claim/finish выполняются транзакционно; lease 2 мину
 
 ## 6. Границы готовности
 
-Реализованы тестовый серверный путь и клиентские экраны. Коммерческий checkout/повторная покупка/возврат/восстановление по почте, переводы накопительных курсов и интерфейс управления курсом в кабинете остаются последующими этапами. Локализованный ежедневный режим интенсивов описан отдельно ниже. Отправка курса пока требует Resend; переключение общего транспорта на SES требует доработки идемпотентности курса. Реальная проверка на iPhone и команда Сергея на запуск обязательны до объявления пилота проверенным.
+Реализованы тестовый серверный путь и клиентские экраны. Восемь месячных курсов продаются с виджета лендинга: оплата запускает обычное прохождение, повтор при действующем доступе не начинает курс заново, возврат отзывает прохождение этой оплаты. Продажа практикумов и интенсивов, восстановление по почте, переводы накопительных курсов и интерфейс управления курсом в кабинете остаются последующими этапами. Локализованный ежедневный режим интенсивов описан отдельно ниже. Отправка курса пока требует Resend; переключение общего транспорта на SES требует доработки идемпотентности курса. Реальная проверка на iPhone и команда Сергея на запуск обязательны до объявления пилота проверенным.
 
 
 ## Редактор уроков

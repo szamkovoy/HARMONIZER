@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/spec
 title: Marketing Email Spec
-version: 1.60
-updated: 2026-12-04
+version: 1.61
+updated: 2026-12-24
 depends_on: [02_modules/admin_panel/spec, 02_modules/infra/spec, 02_modules/i18n/spec, 02_modules/profile/spec]
 code_refs:
   [
@@ -141,7 +141,7 @@ code_refs:
 
 Tables as in B2 + indexes on `email_events(created_at)`, `(event_type, created_at)`.
 
-**`email_contacts.source = 'widget'`** (`20261007190000`): a buyer from a landing-page payment widget. Added after payment without a consent question (product decision). A later purchase sets `unsubscribed` back to `active` (`resubscribeContactOnPurchase`). `complained` and `suppressed` stay. Campaigns and automations still send only to `active`. Purchase letters (catalog letter, webinar invite, recording) go out through `sendMarketingEmail` regardless of status. They use `wrapMarketingEmailHtml` with `footer: null` and no `List-Unsubscribe` header: the buyer gets only the authored text, with a blank line in the editor kept as a blank line in the inbox. A manual send from the user card (`POST /api/admin/users/[id]/messaging` `send_campaign`) uses the same letter without that footer and without `List-Unsubscribe`. A campaign sent to its segment, and an automation step, still add the marketing footer. The whole letter is one language (`webinarNoticeCopy.ts`). The recording letter is the subject and body written on the admin tab (the template already has the greeting and the signature).
+**`email_contacts.source = 'widget'`** (`20261007190000`): a buyer from a landing-page payment widget. Added after payment without a consent question (product decision). A later purchase sets `unsubscribed` back to `active` (`resubscribeContactOnPurchase`). `complained` and `suppressed` stay. Campaigns and automations still send only to `active`. Purchase letters (catalog letter, webinar invite, recording) go out through `sendMarketingEmail` regardless of status. If the catalog row has `after_pay_mode=automation`, the catalog letter is not sent: a course purchase starts the course chain, a generic automation is enrolled with `enrollContactManual`. They use `wrapMarketingEmailHtml` with `footer: null` and no `List-Unsubscribe` header: the buyer gets only the authored text, with a blank line in the editor kept as a blank line in the inbox. A manual send from the user card (`POST /api/admin/users/[id]/messaging` `send_campaign`) uses the same letter without that footer and without `List-Unsubscribe`. A campaign sent to its segment, and an automation step, still add the marketing footer. The whole letter is one language (`webinarNoticeCopy.ts`). The recording letter is the subject and body written on the admin tab (the template already has the greeting and the signature).
 
 **`email_events` — только значимые события (с 2026-10-06).** `email.sent` и `email.delivered` строк не создают: статус письма живёт в `email_campaign_sends.status` (дедуп по рангу `queued<sent<delivered<opened<clicked<bounced/complained/failed`). Для bounce / complaint / failed / delayed / opened / clicked хранится компактный `payload` `{type, created_at, data:{to:[1 адрес], bounce{type,subType,message}, failed{reason}, suppressed, click{link}, complaint}}` вместо сырого вебхука (~830 Б → ~150 Б). Исторические sent/delivered удалены миграцией (75 600 строк, 114 МБ → 4 МБ; база 227 → 120 МБ). Отчёт deliverability берёт sent/delivered из `email_campaign_sends` (+ `email_automation_sends`, у которых известно только «sent») по `created_at`, остальные ряды — из `email_events`.
 

@@ -1,14 +1,15 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.164
-updated: 2026-12-25
+version: 3.165
+updated: 2026-12-24
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-24 — Уточнены устаревшие формулировки после оплаты месячных курсов: границы готовности `courses`, текущее состояние кабинета, письмо каталога при `after_pay_mode=automation`, покупка курса через Lava и парная зависимость `account_web` ↔ `courses`. `courses/spec.md`, `courses/dependencies.md`, `account_web/spec.md`, `account_web/dependencies.md`, `account_web/lava_integration.md`, `marketing_email/spec.md`.
 - 2026-12-25 — Восемь месячных курсов добавлены в каталог ЮKassa/Lava с русскими виджетами; после оплаты уходит автоцепочка курса, а не одиночное письмо. В карточке продукта можно выбрать письмо или автоцепочку. `account_web`, `admin_panel`, `courses`, `marketing_email`; миграция `20261225020000`.
 - 2026-12-23 — Уточнено, что офферные цены Lava больше не читаются живым API со страниц: копия лежит в `lava_product_catalog`, админка проверяет `lava_offer_id` по этому кэшу. `account_web/spec.md`, `account_web/lava_integration.md`, `account_web/dependencies.md`, `admin_panel/spec.md`.
 - 2026-12-23 — `/hz/widget.js` получает `Cache-Control: no-cache, must-revalidate` после того, как nginx передаёт `.js` Apache. Каталог Lava хранится в общем кэше Supabase и обновляется cron каждые 10 минут; страницы не ждут Lava, просроченные цены не выдаются как текущие. `account_web`, `admin_panel`, `infra`, `DEPLOY.md`.

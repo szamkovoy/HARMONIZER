@@ -1,8 +1,8 @@
 ---
 id: 02_modules/courses/dependencies
 title: Courses Dependencies
-version: 1.2
-updated: 2026-12-25
+version: 1.3
+updated: 2026-12-24
 depends_on: [02_modules/courses/spec]
 code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, _legacy_web/app/api/_utils/courseMailRunner.ts]
 ---
@@ -30,6 +30,7 @@ code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.t
 - `subscription`: tab layout допускает курс на free, сохраняя гейт платного планировщика и других функций.
 - `marketing_email`: `runEmailAutomations` вызывает отдельный course runner; тип `course` в редакторе.
 - `admin_panel`: список автоцепочек читает gap_days уроков и срок показа последнего материала для read-only course_delay_days; тестовый API курса, запрет менять тип course-цепочки на generic и пояснение независимого календаря.
+- `account_web`: оплата `tier=course` готовит и запускает обычное прохождение; возврат отзывает прохождение этой оплаты. Страница урока `cabinet/lesson.html` читает `/api/courses/browser`.
 
 ## 3. Риски
 
