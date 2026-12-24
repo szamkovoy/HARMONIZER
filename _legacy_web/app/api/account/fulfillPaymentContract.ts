@@ -26,6 +26,11 @@ import {
   resubscribeContactOnPurchase,
   sendWidgetPurchaseLetter,
 } from "./widgetFulfillment";
+import {
+  catalogSendsLetter,
+  fulfillCatalogAutomation,
+  loadCatalogAfterPay,
+} from "./coursePurchase";
 
 const RENEWAL_GRACE_MS = 48 * 60 * 60 * 1000;
 
@@ -533,7 +538,26 @@ async function completeOneTimeExtras(
     result.bookPurchased = contractId;
   }
 
-  if (sendMail && contract.source === "widget" && !skipProductLetter) {
+  const afterPay = await loadCatalogAfterPay(db, {
+    catalogId: contract.catalog_id ?? null,
+    tier: contract.tier,
+    productRef: contract.product_ref ?? null,
+  });
+  if (afterPay?.after_pay_mode === "automation") {
+    skipProductLetter = true;
+    Object.assign(
+      result,
+      await fulfillCatalogAutomation(db, {
+        contractId,
+        userId,
+        buyerEmail: contract.buyer_email ?? null,
+        catalog: afterPay,
+        sendMail,
+      }),
+    );
+  }
+
+  if (sendMail && contract.source === "widget" && !skipProductLetter && catalogSendsLetter(afterPay)) {
     result.letter = await sendWidgetPurchaseLetterSafe(db, contractId, params.logTag);
   }
   return result;

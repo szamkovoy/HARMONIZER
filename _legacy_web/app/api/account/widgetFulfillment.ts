@@ -273,7 +273,7 @@ export async function sendWidgetPurchaseLetter(
 ): Promise<{ sent: boolean; reason?: string }> {
   const { data: contract, error } = await db
     .from("payment_contracts")
-    .select("contract_id,user_id,buyer_email,buyer_name,buyer_locale,catalog_id,tier,source,buyer_letter_sent_at,status")
+    .select("contract_id,user_id,buyer_email,buyer_name,buyer_locale,catalog_id,tier,product_ref,source,buyer_letter_sent_at,status")
     .eq("contract_id", contractId)
     .maybeSingle();
   if (error) throw error;
@@ -283,12 +283,19 @@ export async function sendWidgetPurchaseLetter(
   const to = normalizeBuyerEmail((contract.buyer_email as string | null) ?? "");
   if (!to) return { sent: false, reason: "no_email" };
 
-  let catalogQuery = db.from("payment_catalog").select("letter_subject_i18n,letter_body_i18n");
+  let catalogQuery = db.from("payment_catalog").select("letter_subject_i18n,letter_body_i18n,after_pay_mode");
   catalogQuery = contract.catalog_id
     ? catalogQuery.eq("id", contract.catalog_id)
-    : catalogQuery.eq("provider", "yookassa").eq("tier", contract.tier).eq("currency", "RUB");
+    : catalogQuery
+        .eq("provider", "yookassa")
+        .eq("tier", contract.tier)
+        .eq("currency", "RUB")
+        .eq("product_ref", (contract.product_ref as string | null)?.trim() || "");
   const { data: catalog, error: catErr } = await catalogQuery.maybeSingle();
   if (catErr) throw catErr;
+  if ((catalog?.after_pay_mode ?? "letter") === "automation") {
+    return { sent: false, reason: "automation" };
+  }
 
   let recipientLocale = (contract.buyer_locale as string | null) ?? null;
   if (contract.user_id) {

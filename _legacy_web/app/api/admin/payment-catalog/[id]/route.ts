@@ -17,6 +17,8 @@ type PatchBody = {
   webinar_window_days?: number | null;
   letter_subject_i18n?: Record<string, string>;
   letter_body_i18n?: Record<string, string>;
+  after_pay_mode?: string;
+  automation_id?: string | null;
 };
 
 function localeMap(raw: unknown, maxLen: number): Record<string, string> | null {
@@ -112,6 +114,45 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       const map = localeMap(body.letter_body_i18n, 20000);
       if (!map) return json({ error: "letter_body_i18n must be an object" }, { status: 400 });
       patch.letter_body_i18n = map;
+    }
+
+    if (body.after_pay_mode !== undefined) {
+      const mode = String(body.after_pay_mode).trim();
+      if (mode !== "letter" && mode !== "automation") {
+        return json({ error: "after_pay_mode must be letter or automation" }, { status: 400 });
+      }
+      patch.after_pay_mode = mode;
+    }
+    if (body.automation_id !== undefined) {
+      const automationId = body.automation_id == null ? "" : String(body.automation_id).trim();
+      patch.automation_id = automationId || null;
+    }
+    const nextMode = (patch.after_pay_mode as string | undefined) ?? undefined;
+    if (nextMode === "automation" || body.automation_id !== undefined || body.after_pay_mode !== undefined) {
+      const dbCheck = createServiceSupabase();
+      const { data: current } = await dbCheck
+        .from("payment_catalog")
+        .select("after_pay_mode,automation_id")
+        .eq("id", id)
+        .maybeSingle();
+      const mode = (patch.after_pay_mode as string | undefined) ?? current?.after_pay_mode ?? "letter";
+      const automationId =
+        patch.automation_id !== undefined
+          ? (patch.automation_id as string | null)
+          : ((current?.automation_id as string | null) ?? null);
+      if (mode === "automation") {
+        if (!automationId) return json({ error: "Выберите автоцепочку" }, { status: 400 });
+        const { data: automation } = await dbCheck
+          .from("email_automations")
+          .select("id")
+          .eq("id", automationId)
+          .maybeSingle();
+        if (!automation) return json({ error: "Автоцепочка не найдена" }, { status: 400 });
+        patch.automation_id = automationId;
+      } else {
+        patch.after_pay_mode = "letter";
+        patch.automation_id = null;
+      }
     }
 
     if (Object.keys(patch).length <= 1) {

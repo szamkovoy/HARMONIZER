@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { findLavaOffer, type LavaOffer, type LavaProduct } from "../../account/lava";
 
 export const CATALOG_SELECT =
-  "id, provider, tier, currency, amount, title, description, product_kind, active, updated_at, lava_offer_id, webinar_credits, webinar_window_days, letter_subject_i18n, letter_body_i18n, sort_order";
+  "id, provider, tier, currency, amount, title, description, product_kind, product_ref, active, updated_at, lava_offer_id, webinar_credits, webinar_window_days, letter_subject_i18n, letter_body_i18n, after_pay_mode, automation_id, sort_order";
 
 export type LavaOfferSummary = {
   offerId: string;

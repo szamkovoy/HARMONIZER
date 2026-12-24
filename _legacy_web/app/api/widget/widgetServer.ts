@@ -42,6 +42,7 @@ export type WidgetCatalogRow = {
   description: string | null;
   product_kind: "subscription" | "one_time";
   lava_offer_id: string | null;
+  product_ref: string | null;
   active: boolean;
 };
 
@@ -60,7 +61,7 @@ export async function loadWidget(db: SupabaseClient, id: string): Promise<Loaded
   const { data, error } = await db
     .from("payment_widgets")
     .select(
-      "id,title,active,config,catalog:payment_catalog(id,tier,amount,currency,title,description,product_kind,lava_offer_id,active)",
+      "id,title,active,config,catalog:payment_catalog(id,tier,amount,currency,title,description,product_kind,lava_offer_id,product_ref,active)",
     )
     .eq("id", id)
     .maybeSingle();

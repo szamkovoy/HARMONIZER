@@ -7,6 +7,7 @@ import {
   fetchYookassaPayment,
 } from "./yookassa";
 import { isTierPassContract } from "./tierPass";
+import { revokeCoursePurchase } from "./coursePurchase";
 
 export type RefundMode = "lavatop_mark" | "yookassa_api" | "yookassa_mark" | "manual_mark";
 
@@ -201,6 +202,7 @@ export async function markContractAndSettlementsRefunded(
 
   if (contract.product_kind === "one_time") {
     await revokeWebinarPass(db, contract.contract_id);
+    await revokeCoursePurchase(db, contract.contract_id);
   }
 
   if (contract.user_id && (contract.product_kind ?? "subscription") === "subscription") {

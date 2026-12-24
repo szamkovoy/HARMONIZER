@@ -1,15 +1,15 @@
 ---
 id: 02_modules/courses/dependencies
 title: Courses Dependencies
-version: 1.1
-updated: 2026-11-21
+version: 1.2
+updated: 2026-12-25
 depends_on: [02_modules/courses/spec]
 code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, _legacy_web/app/api/_utils/courseMailRunner.ts]
 ---
 
 ## 1. Зависит от
 
-- `account_web`: существующие `openAccountCabinet` и feature flag для CTA пустого списка курсов.
+- `account_web`: существующие `openAccountCabinet` и feature flag для CTA пустого списка курсов. Успешная оплата `tier=course` вызывает `prepare_course_purchase` и `startPreparedCourse`; возврат — `revoke_course_purchase`.
 
 - `webinars`: существующие webinar_passes/регистрации, apply_webinar_passes и sendPassWebinarInvites; источник пропуска — обычное прохождение курса.
 

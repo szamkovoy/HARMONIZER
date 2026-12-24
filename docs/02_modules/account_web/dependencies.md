@@ -1,8 +1,8 @@
 ---
 id: 02_modules/account_web/dependencies
 title: Account Web Dependencies
-version: 1.24
-updated: 2026-12-23
+version: 1.25
+updated: 2026-12-25
 depends_on: [02_modules/account_web/spec]
 code_refs:
   [
@@ -33,7 +33,7 @@ code_refs:
 
 ## 2. От него зависят
 
-- `courses`: `openAccountCabinet` / `useAccountLinksEnabled` для кнопки из пустой карточки «Мои курсы».
+- `courses`: `openAccountCabinet` / `useAccountLinksEnabled` для кнопки из пустой карточки «Мои курсы». Оплата продукта `tier=course` готовит и запускает обычное прохождение (`prepare_course_purchase` / `startPreparedCourse`); возврат отзывает его (`revoke_course_purchase`).
 
 - **`subscription`** — `AccountGateDialog` / `AccountUpsellPanel` вызывают `openAccountCabinet()` / `prefetchAccountCabinetOtt` и `useAccountLinksEnabled()`; gate скрывает свой Modal через `useModalDismissForBrowser` (`beforeOpen: hideAndWait`) и держит компонент смонтированным (`visible={flag}`), пока native dismiss не завершится.
 - **`profile`** — ссылки «Выйти» / «Удалить аккаунт» на `app/(tabs)/profile.tsx` (`deleteAccountRemote`).

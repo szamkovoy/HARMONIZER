@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/history
 title: Marketing Email History
-version: 1.57
-updated: 2026-12-04
+version: 1.58
+updated: 2026-12-25
 depends_on: [02_modules/marketing_email/spec]
 code_refs:
   [
@@ -28,6 +28,10 @@ code_refs:
     supabase/migrations/20261021132659_email_campaign_send_status_backfill.sql,
   ]
 ---
+
+## 2026-12-25 — Автоцепочка вместо письма каталога
+
+Если у продукта `after_pay_mode=automation`, покупка не шлёт одиночное письмо каталога. Для курса оплата запускает обычное прохождение, и письма курса идут существующим course runner.
 
 ## 2026-12-04 — Консультации
 

@@ -32,8 +32,13 @@ type CatalogItem = {
   webinar_window_days: number | null;
   letter_subject_i18n: Record<string, string>;
   letter_body_i18n: Record<string, string>;
+  after_pay_mode: "letter" | "automation";
+  automation_id: string | null;
+  product_ref: string | null;
   lava: LavaOfferSummary | null;
 };
+
+type AutomationOption = { id: string; name: string; trigger_type: string };
 
 const TIER_LABELS: Record<string, string> = {
   oracle: "Наставник",
@@ -48,6 +53,7 @@ const TIER_LABELS: Record<string, string> = {
   consultation: "Консультация",
   healing_session: "Целительная сессия",
   talk_30: "30 минут общения",
+  course: "Учебный курс",
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -197,6 +203,11 @@ function CatalogEditor(props: {
   const [days, setDays] = useState(item.webinar_window_days ? String(item.webinar_window_days) : "");
   const [subjects, setSubjects] = useState<Record<string, string>>(item.letter_subject_i18n ?? {});
   const [bodies, setBodies] = useState<Record<string, string>>(item.letter_body_i18n ?? {});
+  const [afterPay, setAfterPay] = useState<"letter" | "automation">(
+    item.after_pay_mode === "automation" ? "automation" : "letter",
+  );
+  const [automationId, setAutomationId] = useState(item.automation_id ?? "");
+  const [automations, setAutomations] = useState<AutomationOption[] | null>(null);
   const [locale, setLocale] = useState<WidgetLocale>("ru");
   const [picking, setPicking] = useState(false);
   const [translating, setTranslating] = useState(false);
@@ -204,6 +215,20 @@ function CatalogEditor(props: {
   const [error, setError] = useState<string | null>(null);
 
   const isWebinar = WEBINAR_TIERS.has(item.tier);
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminFetch<{ automations: AutomationOption[] }>("/api/admin/email/automations")
+      .then((res) => {
+        if (!cancelled) setAutomations(res.automations ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setAutomations([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function translate() {
     const subject = (subjects.ru ?? "").trim();
@@ -246,7 +271,12 @@ function CatalogEditor(props: {
         lava_offer_id: offerId,
         letter_subject_i18n: subjects,
         letter_body_i18n: bodies,
+        after_pay_mode: afterPay,
+        automation_id: afterPay === "automation" ? automationId || null : null,
       };
+      if (afterPay === "automation" && !automationId) {
+        throw new Error("Выберите автоцепочку");
+      }
       if (isWebinar) {
         payload.webinar_credits = credits.trim() ? Number(credits) : null;
         payload.webinar_window_days = days.trim() ? Number(days) : null;
@@ -354,36 +384,83 @@ function CatalogEditor(props: {
       </div>
 
       <div className="mt-6 border-t border-zinc-100 pt-4">
-        <h3 className="text-sm font-semibold text-zinc-900">Письмо покупателю с виджета</h3>
-        <p className="mb-3 text-xs text-zinc-500">
-          Уходит сразу после оплаты на языке, на котором был показан виджет (если перевода нет — на русском).
-          {" {{name}}"} — имя из формы. Пустая строка — новый абзац, ссылки становятся кликабельными.
-        </p>
-        <LocaleTabs
-          value={locale}
-          onChange={setLocale}
-          filled={(loc) => Boolean((subjects[loc] ?? "").trim() && (bodies[loc] ?? "").trim())}
-          onTranslate={() => void translate()}
-          translating={translating}
-        />
-        <label className="mt-3 block text-xs text-zinc-500">
-          Тема ({locale.toUpperCase()})
-          <input
-            value={subjects[locale] ?? ""}
-            onChange={(e) => setSubjects({ ...subjects, [locale]: e.target.value })}
-            maxLength={200}
-            className={input}
-          />
-        </label>
-        <label className="mt-3 block text-xs text-zinc-500">
-          Текст ({locale.toUpperCase()})
-          <textarea
-            value={bodies[locale] ?? ""}
-            onChange={(e) => setBodies({ ...bodies, [locale]: e.target.value })}
-            rows={10}
-            className={input}
-          />
-        </label>
+        <h3 className="text-sm font-semibold text-zinc-900">После оплаты</h3>
+        <div className="mt-2 space-y-2 text-sm text-zinc-800">
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={`after-pay-${item.id}`}
+              checked={afterPay === "letter"}
+              onChange={() => setAfterPay("letter")}
+              className="mt-1"
+            />
+            <span>После оплаты отправить одиночное письмо</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={`after-pay-${item.id}`}
+              checked={afterPay === "automation"}
+              onChange={() => setAfterPay("automation")}
+              className="mt-1"
+            />
+            <span>После оплаты отправить автоцепочку писем</span>
+          </label>
+        </div>
+
+        {afterPay === "automation" ? (
+          <label className="mt-3 block text-xs text-zinc-500">
+            Автоцепочка
+            <select
+              value={automationId}
+              onChange={(e) => setAutomationId(e.target.value)}
+              className={input}
+            >
+              <option value="">Выберите автоцепочку</option>
+              {(automations ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                  {a.trigger_type === "course" ? " · курс" : ""}
+                </option>
+              ))}
+            </select>
+            {automations === null ? (
+              <span className="mt-1 block text-[11px] text-zinc-400">Загружаю список цепочек…</span>
+            ) : null}
+          </label>
+        ) : (
+          <>
+            <p className="mb-3 mt-3 text-xs text-zinc-500">
+              Уходит сразу после оплаты на языке, на котором был показан виджет (если перевода нет — на русском).
+              {" {{name}}"} — имя из формы. Пустая строка — новый абзац, ссылки становятся кликабельными.
+            </p>
+            <LocaleTabs
+              value={locale}
+              onChange={setLocale}
+              filled={(loc) => Boolean((subjects[loc] ?? "").trim() && (bodies[loc] ?? "").trim())}
+              onTranslate={() => void translate()}
+              translating={translating}
+            />
+            <label className="mt-3 block text-xs text-zinc-500">
+              Тема ({locale.toUpperCase()})
+              <input
+                value={subjects[locale] ?? ""}
+                onChange={(e) => setSubjects({ ...subjects, [locale]: e.target.value })}
+                maxLength={200}
+                className={input}
+              />
+            </label>
+            <label className="mt-3 block text-xs text-zinc-500">
+              Текст ({locale.toUpperCase()})
+              <textarea
+                value={bodies[locale] ?? ""}
+                onChange={(e) => setBodies({ ...bodies, [locale]: e.target.value })}
+                rows={10}
+                className={input}
+              />
+            </label>
+          </>
+        )}
       </div>
 
       {error ? <p className="mt-3 text-sm text-red-500">{error}</p> : null}

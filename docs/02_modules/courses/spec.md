@@ -1,15 +1,15 @@
 ---
 id: 02_modules/courses/spec
 title: Courses
-version: 1.4
-updated: 2026-12-22
+version: 1.5
+updated: 2026-12-25
 depends_on: [02_modules/profile/spec, 02_modules/marketing_email/spec, 02_modules/practices/spec, 02_modules/infra/spec, 02_modules/i18n/spec, 02_modules/admin_panel/spec]
 code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.tsx, modules/courses/CourseCards.tsx, "app/course/[id].tsx", _legacy_web/shared_core/courses.ts, _legacy_web/app/api/_utils/courseService.ts, _legacy_web/app/api/_utils/courseSchedule.ts, _legacy_web/app/api/_utils/courseMailRunner.ts, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
 
 ## 1. Назначение
 
-Последовательная выдача учебных материалов независимо от тарифа. Первый пилот — «Месяц здоровья»: восемь материалов и восемь писем, включая два бонуса каталога. Второй продукт — «Месяц наслаждений» (`month-pleasure`): 7 материалов (5 основных + 2 каталожных бонуса), 8 писем, включая завершающее без урока; утверждённые MD/JSON — `content/courses/month-pleasure.{review.md,json}`, импорт `20261118040000`. Продажи и выдача после оплаты ещё не подключены; обычное прохождение автоматически создаёт вебинарный пропуск.
+Последовательная выдача учебных материалов независимо от тарифа. Первый пилот — «Месяц здоровья»: восемь материалов и восемь писем, включая два бонуса каталога. Второй продукт — «Месяц наслаждений» (`month-pleasure`): 7 материалов (5 основных + 2 каталожных бонуса), 8 писем, включая завершающее без урока; утверждённые MD/JSON — `content/courses/month-pleasure.{review.md,json}`, импорт `20261118040000`. Обычное прохождение автоматически создаёт вебинарный пропуск. Восемь месячных курсов продаются с лендинга: после оплаты виджет готовит и запускает обычное прохождение (`prepare_course_purchase`, `source_key=pay:<contract_id>`); письма идут автоцепочкой курса, одиночное письмо каталога не отправляется.
 
 «Месяц силы» (`month-strength`) импортирован миграцией `20261118060000`: 7 материалов (5 основных + 2 существующих бонуса), 8 писем, 8 видео. Утверждённые источники — `content/courses/month-strength.{review.md,json}`. Интервалы `[0,2,7,3,4,3,4]`, последняя выдача D23, обычное завершение показа D26/письмо в 07:00, доступ D113 (90 дней после последнего урока подтверждены Сергеем), вебинарное окно обычного прохождения D28. Собственная PNG-шапка 530×125 на email CDN, `align=center`. Тест только prepared; импорт не менял мобильный код и не запускал отправки.
 
@@ -19,7 +19,7 @@ code_refs: [modules/courses/CoursesProvider.tsx, modules/courses/CourseContent.t
 - `GET /api/courses/:enrollmentId?lessonId=…`: собственное прохождение и выбранный уже открытый материал. Чужой ID/будущий урок → 404; после срока доступны только сведения о прохождении, без текста, видео и списка уроков.
 - `CourseView` в `_legacy_web/shared_core/courses.ts`: даты доступа/показа, состояние, текущий урок, перечень открытых уроков, общее число материалов `totalLessons` (без будущих названий), ближайшая граница обновления. Будущие заголовки и материалы сервер не отдаёт.
 - `POST /api/admin/courses/tests`, только `requireAdmin`: `action=prepare,email,courseSlug?` создаёт ожидающий тест выбранного продукта (без courseSlug — совместимый default month-health) (повторная подготовка возвращает его же); `action=start,id,confirmStart=true,testMode?` запускает (default content, явный timed для проверки календаря); prepare возвращает testMode=content/intervalSeconds=0; `action=cleanup,id,confirmCleanup=true` удаляет только выбранное тестовое прохождение.
-- RPC `prepare_course_test`, `start_course_enrollment`, `start_course_content_test`, `claim_course_mail`, `finish_course_mail`, `cleanup_course_test` доступны только серверу/оператору. Прямые права anon/authenticated к трём таблицам отозваны, RLS включён.
+- RPC `prepare_course_test`, `prepare_course_purchase`, `revoke_course_purchase`, `start_course_enrollment`, `start_course_content_test`, `claim_course_mail`, `finish_course_mail`, `cleanup_course_test` доступны только серверу/оператору. Прямые права anon/authenticated к трём таблицам отозваны, RLS включён.
 
 ## 3. Интерфейс
 
@@ -47,7 +47,7 @@ Free получает вкладку «День» на время отображ
 
 `apply_webinar_passes` принимает источником либо активный платёжный контракт, либо активное обычное прохождение. Курс используется раньше отдельного платного пропуска; существующие регистрации не перезаписываются. Публикация последующих анонсов и запись через старый клиент работают через тот же RPC. После обычного старта `startPreparedCourse` вызывает существующие приглашения `sendPassWebinarInvites` для уже опубликованных вебинаров; ошибки доставки возвращаются отдельно, доступ к урокам не откатывается. Письмо с записью использует действующую аудиторию пропусков.
 
-Отзыв/удаление курса отзывает только его пропуск и связанные с ним регистрации. Любой тест (`mode=test`, content или timed) не выдаёт реального вебинарного пропуска и не отправляет вебинарных приглашений. При подключении оплаты запускать обычное прохождение, а при возврате отзывать его; сам checkout остаётся следующим этапом.
+Отзыв/удаление курса отзывает только его пропуск и связанные с ним регистрации. Любой тест (`mode=test`, content или timed) не выдаёт реального вебинарного пропуска и не отправляет вебинарных приглашений. Оплата курса запускает обычное прохождение; возврат отзывает прохождение этой оплаты. Пока доступ ещё действует, повторная покупка того же курса не начинает новое прохождение. Зона календаря — `users.tz`, иначе `Europe/Moscow`.
 
 ## 5. Письма и импорт
 

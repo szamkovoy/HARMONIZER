@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/dependencies
 title: Marketing Email Dependencies
-version: 1.23
-updated: 2026-12-04
+version: 1.24
+updated: 2026-12-25
 depends_on: [02_modules/admin_panel/spec, 02_modules/infra/spec, 02_modules/account_web/spec]
 code_refs:
   [
@@ -58,7 +58,7 @@ code_refs:
 
 
 - **`admin_panel`** — карточка пользователя читает sends / запускает цепочки.
-- **`account_web`** — единый wipe вызывает cancel enrollments из `emailAutomationRunner`. Покупка возвращает `unsubscribed` → `active` и шлёт письмо о продукте вне сегмента рассылки. Отказ оплаты (кабинет и виджет) шлёт `sendMarketingEmail` без футера отписки.
+- **`account_web`** — единый wipe вызывает cancel enrollments из `emailAutomationRunner`. Покупка возвращает `unsubscribed` → `active` и шлёт письмо о продукте вне сегмента рассылки. Если у продукта `after_pay_mode=automation`, одиночное письмо каталога не уходит: для курса стартует обычное прохождение и его письма, для обычной цепочки — `enrollContactManual`. Отказ оплаты (кабинет и виджет) шлёт `sendMarketingEmail` без футера отписки.
 - **`webinars`** — приглашение и письмо о записи (`webinarNotices.ts`) используют тот же транспорт и футер.
 
 ## 3. Риски

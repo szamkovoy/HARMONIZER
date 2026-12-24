@@ -12,7 +12,8 @@ export type CatalogTier =
   | "diagnostics"
   | "consultation"
   | "healing_session"
-  | "talk_30";
+  | "talk_30"
+  | "course";
 
 export type PaymentCatalogRow = {
   provider: string;
@@ -29,7 +30,7 @@ export type PaymentCatalogRow = {
  */
 export async function resolveCatalogOffer(
   db: SupabaseClient,
-  params: { provider: string; tier: CatalogTier; currency: string },
+  params: { provider: string; tier: CatalogTier; currency: string; productRef?: string },
 ): Promise<PaymentCatalogRow> {
   const currency = params.currency.trim().toUpperCase();
   const { data, error } = await db
@@ -38,6 +39,7 @@ export async function resolveCatalogOffer(
     .eq("provider", params.provider)
     .eq("tier", params.tier)
     .eq("currency", currency)
+    .eq("product_ref", params.productRef ?? "")
     .eq("active", true)
     .maybeSingle();
   if (error) throw error;

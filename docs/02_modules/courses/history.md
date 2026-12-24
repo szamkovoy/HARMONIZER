@@ -1,11 +1,15 @@
 ---
 id: 02_modules/courses/history
 title: Courses History
-version: 1.4
-updated: 2026-12-22
+version: 1.5
+updated: 2026-12-25
 depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql]
 ---
+
+## 2026-12-25 — Старт курса после оплаты с лендинга
+
+Оплата восьми месячных курсов запускает обычное прохождение и письма автоцепочки. Повтор при действующем доступе не перезапускает курс; возврат отзывает прохождение этой оплаты. Тестовый prepare/start не менялся.
 
 ## 2026-12-22 — Распознавание CTA писем урока
 

@@ -15,7 +15,7 @@ const widget: LoadedWidget = {
   catalog: {
     id: "product", tier: "talk_30", amount: 3000, currency: "RUB",
     title: "Test", description: null, product_kind: "one_time",
-    lava_offer_id: "offer", active: true,
+    lava_offer_id: "offer", product_ref: "", active: true,
   },
 };
 const lavaOffer = {

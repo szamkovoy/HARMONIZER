@@ -2121,6 +2121,7 @@ export type Database = {
           letter_body_i18n: Json
           letter_subject_i18n: Json
           product_kind: string
+          product_ref: string
           provider: string
           sort_order: number
           tier: string
@@ -2128,6 +2129,8 @@ export type Database = {
           updated_at: string
           webinar_credits: number | null
           webinar_window_days: number | null
+          after_pay_mode: string
+          automation_id: string | null
         }
         Insert: {
           active?: boolean
@@ -2140,6 +2143,7 @@ export type Database = {
           letter_body_i18n?: Json
           letter_subject_i18n?: Json
           product_kind: string
+          product_ref?: string
           provider: string
           sort_order?: number
           tier: string
@@ -2147,6 +2151,8 @@ export type Database = {
           updated_at?: string
           webinar_credits?: number | null
           webinar_window_days?: number | null
+          after_pay_mode?: string
+          automation_id?: string | null
         }
         Update: {
           active?: boolean
@@ -2159,6 +2165,7 @@ export type Database = {
           letter_body_i18n?: Json
           letter_subject_i18n?: Json
           product_kind?: string
+          product_ref?: string
           provider?: string
           sort_order?: number
           tier?: string
@@ -2166,6 +2173,8 @@ export type Database = {
           updated_at?: string
           webinar_credits?: number | null
           webinar_window_days?: number | null
+          after_pay_mode?: string
+          automation_id?: string | null
         }
         Relationships: []
       }
@@ -4689,8 +4698,22 @@ export type Database = {
           user_id: string
         }[]
       }
+      prepare_course_purchase: {
+        Args: {
+          p_email: string
+          p_slug: string
+          p_source_key: string
+          p_timezone: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       prepare_course_test: {
         Args: { p_slug: string; p_timezone: string; p_user_id: string }
+        Returns: string
+      }
+      revoke_course_purchase: {
+        Args: { p_source_key: string }
         Returns: string
       }
       reattach_payment_ledger_for_email: {

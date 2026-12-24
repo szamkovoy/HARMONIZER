@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.19
-updated: 2026-12-23
+version: 1.20
+updated: 2026-12-25
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-25 — Письмо или автоцепочка после оплаты
+
+В карточке продукта каталога можно выбрать одиночное письмо или автоцепочку. Восемь учебных курсов сохранены с автоцепочкой своего курса. Подпись тарифа `course` — «Учебный курс».
 
 ## 2026-12-23 — Цены Lava из общего кэша
 

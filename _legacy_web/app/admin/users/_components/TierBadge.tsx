@@ -18,6 +18,7 @@ export const TIER_LABELS: Record<string, string> = {
   consultation: "Консультация",
   healing_session: "Целительная сессия",
   talk_30: "30 минут общения",
+  course: "Учебный курс",
 };
 
 const TIER_BADGE: Record<string, string> = {
@@ -35,6 +36,7 @@ const TIER_BADGE: Record<string, string> = {
   consultation: "bg-violet-500/15 text-violet-700",
   healing_session: "bg-rose-500/15 text-rose-700",
   talk_30: "bg-sky-500/15 text-sky-700",
+  course: "bg-indigo-500/15 text-indigo-700",
 };
 
 const ACCESS_NOW_BADGE: Record<AccessNowSeg, string> = {

@@ -16,7 +16,16 @@ describe("recovery of a cabinet webinar payment", () => {
   it("restores the registration before acknowledging an active-contract retry", async () => {
     const upsert = vi.fn().mockResolvedValue({ error: null });
     const deferred = vi.fn();
-    const db = { from: vi.fn().mockReturnValue({ upsert }) };
+    const catalogQuery = {
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { after_pay_mode: "letter" }, error: null }),
+    };
+    catalogQuery.eq.mockReturnValue(catalogQuery);
+    const db = {
+      from: vi.fn((table: string) =>
+        table === "payment_catalog" ? { select: vi.fn().mockReturnValue(catalogQuery) } : { upsert },
+      ),
+    };
     await fulfillFirstPaymentSuccess(db as unknown as SupabaseClient, {
       contract, provider: "lavatop", logTag: "test", scheduleSlow: deferred,
     });

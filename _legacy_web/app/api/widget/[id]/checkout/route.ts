@@ -188,7 +188,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       tier: catalog.tier,
       periodicity,
       product_kind: catalog.product_kind,
-      product_ref: null,
+      product_ref: catalog.product_ref?.trim() || null,
       status: "pending",
       ...(isSubscription ? { current_period_end: nextPeriodEnd().toISOString() } : {}),
     };
