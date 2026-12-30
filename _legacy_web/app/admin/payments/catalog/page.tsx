@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, RefreshCw, Search, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { adminFetch } from "../../_lib/adminApi";
 import { LocaleTabs, translateFieldsFromRu } from "../_components/LocaleTabs";
@@ -46,6 +47,7 @@ const TIER_LABELS: Record<string, string> = {
   webinar: "Вебинар",
   webinar_pack: "Четыре вебинара",
   book: "Книга",
+  book_print: "Книга (типографская)",
   spb_practicum: "Практикум в Санкт-Петербурге",
   surcharge: "Доплата",
   yoga_course: "Месячный курс йоги",
@@ -82,11 +84,21 @@ function lavaPrices(lava: LavaOfferSummary | null, kind: string): string {
   return list.map((p) => money(p.amount, p.currency)).join(" · ");
 }
 
-export default function AdminPaymentCatalogPage() {
+function AdminPaymentCatalogPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const editingId = searchParams.get("id");
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [lavaError, setLavaError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const openProduct = useCallback((id: string) => {
+    router.push(`/admin/payments/catalog?id=${encodeURIComponent(id)}`);
+  }, [router]);
+
+  const closeProduct = useCallback(() => {
+    router.push("/admin/payments/catalog");
+  }, [router]);
 
   const load = useCallback(async () => {
     try {
@@ -109,12 +121,21 @@ export default function AdminPaymentCatalogPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link
-        href="/admin/payments"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-800"
-      >
-        <ArrowLeft size={15} /> Платежи
-      </Link>
+      {editingId ? (
+        <Link
+          href="/admin/payments/catalog"
+          className="mb-3 inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-800"
+        >
+          <ArrowLeft size={15} /> Продукты
+        </Link>
+      ) : (
+        <Link
+          href="/admin/payments"
+          className="mb-3 inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-800"
+        >
+          <ArrowLeft size={15} /> Платежи
+        </Link>
+      )}
       <h1 className="text-xl font-bold text-zinc-900">Каталог продуктов</h1>
       <p className="mb-5 text-sm text-zinc-500">
         Продукт — это SKU ЮKassa (рубли) и привязанный к нему оффер Lava.top (евро и доллары).
@@ -137,10 +158,10 @@ export default function AdminPaymentCatalogPage() {
         <CatalogEditor
           key={editing.id}
           item={editing}
-          onClose={() => setEditingId(null)}
+          onClose={closeProduct}
           onSaved={(next) => {
             setItems((prev) => prev?.map((i) => (i.id === next.id ? next : i)) ?? prev);
-            setEditingId(null);
+            closeProduct();
           }}
         />
       ) : (
@@ -149,7 +170,7 @@ export default function AdminPaymentCatalogPage() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setEditingId(item.id)}
+              onClick={() => openProduct(item.id)}
               className="rounded-xl border border-zinc-200 bg-white p-4 text-left transition-colors hover:border-emerald-400"
             >
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
@@ -185,6 +206,20 @@ export default function AdminPaymentCatalogPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminPaymentCatalogRoute() {
+  return (
+    <Suspense
+      fallback={
+        <p className="flex items-center gap-2 text-sm text-zinc-500">
+          <Loader2 size={16} className="animate-spin" /> Загружаю…
+        </p>
+      }
+    >
+      <AdminPaymentCatalogPage />
+    </Suspense>
   );
 }
 

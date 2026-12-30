@@ -1,14 +1,17 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.165
-updated: 2026-12-24
+version: 3.168
+updated: 2026-12-30
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
 ---
 
 ## Changelog
 
+- 2026-12-30 — Кэш каталога Lava забирает все страницы `nextPage`, поэтому привязанный оффер находится независимо от того, на какой странице списка лежит продукт. `account_web/spec.md`, `account_web/lava_integration.md`, `account_web/history.md`.
+- 2026-12-30 — Электронная книга в каталоге ЮKassa называется «Книга «Йога — путь волшебника» (электронная)»; оффер Lava тот же, имя в Lava не менялось. Кэш каталога Lava забирает все страницы, поэтому оффер книги снова находится. Карточка продукта в админке открывается адресом `?id=`, «назад» и ссылка «Продукты» возвращают к списку. `account_web`, `admin_panel`; миграция `20261230193000`.
+- 2026-12-30 — Типографская книга добавлена в каталог ЮKassa/Lava с виджетом «Книга (типографская)» и письмом для адреса доставки. Покупка не открывает электронную книгу. `account_web`, `admin_panel`, `book`; миграция `20261230190000`.
 - 2026-12-24 — Уточнены устаревшие формулировки после оплаты месячных курсов: границы готовности `courses`, текущее состояние кабинета, письмо каталога при `after_pay_mode=automation`, покупка курса через Lava и парная зависимость `account_web` ↔ `courses`. `courses/spec.md`, `courses/dependencies.md`, `account_web/spec.md`, `account_web/dependencies.md`, `account_web/lava_integration.md`, `marketing_email/spec.md`.
 - 2026-12-25 — Восемь месячных курсов добавлены в каталог ЮKassa/Lava с русскими виджетами; после оплаты уходит автоцепочка курса, а не одиночное письмо. В карточке продукта можно выбрать письмо или автоцепочку. `account_web`, `admin_panel`, `courses`, `marketing_email`; миграция `20261225020000`.
 - 2026-12-23 — Уточнено, что офферные цены Lava больше не читаются живым API со страниц: копия лежит в `lava_product_catalog`, админка проверяет `lava_offer_id` по этому кэшу. `account_web/spec.md`, `account_web/lava_integration.md`, `account_web/dependencies.md`, `admin_panel/spec.md`.

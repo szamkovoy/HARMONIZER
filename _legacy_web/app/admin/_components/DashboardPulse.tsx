@@ -84,6 +84,7 @@ const TIER_REV_LABELS: Record<string, string> = {
   webinar: "Вебинар",
   webinar_pack: "Четыре вебинара",
   book: "Книга",
+  book_print: "Книга (типографская)",
   spb_practicum: "Практикум в Санкт-Петербурге",
   surcharge: "Доплата",
   yoga_course: "Месячный курс йоги",

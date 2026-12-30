@@ -110,6 +110,57 @@ describe("shared Lava catalog cache", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("follows every nextPage so a bound offer on a later page stays in the cache", async () => {
+    const second = [{
+      id: "page-2",
+      title: "Second page",
+      offers: [{ id: "offer-2", name: "Second", prices: [] }],
+    }];
+    const third = [{
+      id: "fcf3a2e8-132b-4049-bf63-9c796dcda0bb",
+      title: "Study Guide (book): \"Yoga: The Art of Change\"",
+      offers: [{ id: "4e43fbc1-a37c-43bb-a7eb-e1f8764217c2", name: "Study Guide", prices: [] }],
+    }];
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: products,
+        nextPage: "https://gate.lava.top/api/v2/products?feedVisibility=ALL&limit=100&beforeCreatedAt=2026-07-18",
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: second,
+        nextPage: "/api/v2/products?feedVisibility=ALL&limit=100&beforeCreatedAt=2026-06-01",
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: third }), { status: 200 }));
+    await expect(refreshLavaCatalog(fakeDb() as never)).resolves.toMatchObject({ ok: true, count: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(catalog.row?.products).toEqual([...products, ...second, ...third]);
+  });
+
+  it("keeps the previous full catalog when a later page fails", async () => {
+    const full = [...products, {
+      id: "page-2",
+      title: "Second page",
+      offers: [{ id: "offer-2", name: "Second", prices: [] }],
+    }];
+    catalog.row = {
+      id: "current",
+      products: full,
+      fetched_at: "2026-12-30T16:00:00.000Z",
+    };
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: products,
+        nextPage: "https://gate.lava.top/api/v2/products?feedVisibility=ALL&limit=100&beforeCreatedAt=2026-07-18",
+      }), { status: 200 }))
+      .mockRejectedValueOnce(new Error("Lava timeout"));
+    await expect(refreshLavaCatalog(fakeDb() as never)).resolves.toMatchObject({
+      ok: false,
+      keptPrevious: true,
+    });
+    expect(catalog.row?.products).toEqual(full);
+    expect(catalog.row?.fetched_at).toBe("2026-12-30T16:00:00.000Z");
+  });
+
   it("stores a successful refresh and keeps the previous row when Lava fails", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ items: products }), { status: 200 }));
     await expect(refreshLavaCatalog(fakeDb() as never)).resolves.toMatchObject({ ok: true, count: 1 });

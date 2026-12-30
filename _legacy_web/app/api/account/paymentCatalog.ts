@@ -6,6 +6,7 @@ export type CatalogTier =
   | "webinar"
   | "webinar_pack"
   | "book"
+  | "book_print"
   | "spb_practicum"
   | "surcharge"
   | "yoga_course"
@@ -14,6 +15,7 @@ export type CatalogTier =
   | "healing_session"
   | "talk_30"
   | "course";
+
 
 export type PaymentCatalogRow = {
   provider: string;

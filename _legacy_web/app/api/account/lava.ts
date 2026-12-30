@@ -11,11 +11,13 @@
  *       Цена берётся из карточки оффера, amount от клиента не передаём.
  *   - POST /api/v2/invoice  то же тело, но провайдер в paymentMethod.
  *       Запасной вызов, если v3 ответил не-2xx и это не отказ по email.
- *   - GET  /api/v2/products?feedVisibility=ALL -> { items: [{ id, title, description, offers: [{ id, name, prices: [{ currency, amount, periodicity }] }] }] }
+ *   - GET  /api/v2/products?feedVisibility=ALL -> { items: [...], nextPage?: string }
+ *       items: [{ id, title, description, offers: [{ id, name, prices: [{ currency, amount, periodicity }] }] }]
  *       — источник правды для цен и offerId. feedVisibility=ALL обязателен: по
  *       умолчанию возвращаются только продукты, видимые в общей ленте, а наши
  *       разовые товары (вебинар/книга) опубликованы как «Доступ только по ссылке»
- *       и без этого параметра не попадают в ответ.
+ *       и без этого параметра не попадают в ответ. Страница отдаёт не больше 20
+ *       продуктов; следующие страницы приходят в nextPage.
  *   - DELETE /api/v1/subscriptions?contractId=...&email=... — отмена подписки
  *       (contractId = id первого инвойса, он же parentContractId рекуррентных).
  *
@@ -145,7 +147,7 @@ export type LavaProduct = {
   offers: LavaOffer[];
 };
 
-type LavaProductsResponse = { items?: LavaProduct[] };
+type LavaProductsResponse = { items?: LavaProduct[]; nextPage?: string | null };
 
 const LAVA_CATALOG_ID = "current";
 /** Cron refreshes every 10 minutes; two extra minutes cover a late tick. */
@@ -210,15 +212,41 @@ export function lavaOfferPrice(
   return price ? price.amount : null;
 }
 
+const LAVA_PRODUCTS_PATH = "/api/v2/products";
+const LAVA_PRODUCTS_MAX_PAGES = 20;
+
+/** Lava returns at most 20 products per page even when limit=100. Follow nextPage. */
+function lavaProductsPageUrl(nextPage: string | null | undefined): string | null {
+  if (!nextPage) return null;
+  const url = new URL(nextPage, LAVA_API_BASE);
+  if (url.origin !== LAVA_API_BASE || url.pathname !== LAVA_PRODUCTS_PATH) {
+    throw new Error("Lava products nextPage is not a catalog URL");
+  }
+  return url.toString();
+}
+
 async function fetchLavaProductsFromApi(timeoutMs = 8000): Promise<LavaProduct[]> {
-  const res = await fetch(`${LAVA_API_BASE}/api/v2/products?feedVisibility=ALL&limit=100`, {
-    signal: AbortSignal.timeout(timeoutMs),
-    headers: { "X-Api-Key": requiredEnv("LAVATOP_API_KEY"), Accept: "application/json" },
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`Lava products HTTP ${res.status}: ${text.slice(0, 300)}`);
-  const data = JSON.parse(text) as LavaProductsResponse;
-  return data.items ?? [];
+  const products: LavaProduct[] = [];
+  const seen = new Set<string>();
+  const deadline = Date.now() + 24_000;
+  let url: string | null = `${LAVA_API_BASE}${LAVA_PRODUCTS_PATH}?feedVisibility=ALL&limit=100`;
+  for (let page = 0; url && page < LAVA_PRODUCTS_MAX_PAGES; page += 1) {
+    if (seen.has(url)) throw new Error("Lava products pagination loop");
+    seen.add(url);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error("Lava products timeout");
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+      headers: { "X-Api-Key": requiredEnv("LAVATOP_API_KEY"), Accept: "application/json" },
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`Lava products HTTP ${res.status}: ${text.slice(0, 300)}`);
+    const data = JSON.parse(text) as LavaProductsResponse;
+    products.push(...(data.items ?? []));
+    url = lavaProductsPageUrl(data.nextPage);
+  }
+  if (url) throw new Error("Lava products pagination exceeded");
+  return products;
 }
 
 export type LavaCatalogRefreshResult = {

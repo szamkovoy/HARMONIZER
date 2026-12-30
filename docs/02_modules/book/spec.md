@@ -1,8 +1,8 @@
 ---
 id: 02_modules/book/spec
 title: Book Spec
-version: 2.1
-updated: 2026-12-10
+version: 2.2
+updated: 2026-12-30
 depends_on: [02_modules/profile/spec, 02_modules/i18n/spec, 02_modules/subscription/spec, 02_modules/account_web/spec]
 code_refs:
   [
@@ -32,7 +32,7 @@ code_refs:
 
 ## 1. Назначение
 
-Клиентский модуль **учебного пособия** («Йога — путь волшебника»): карточка в Профиле, гейт доступа и EPUB-ридер (epub.js / WebView). Доступ — one-time покупка `tier=book` (не тарифы Навигатор/Наставник/Мастер). План: `docs/04_workspace/book_reader_plan.md`. CDN upload: `docs/04_workspace/book_cdn_upload.md`.
+Клиентский модуль **учебного пособия** («Йога — путь волшебника»): карточка в Профиле, гейт доступа и EPUB-ридер (epub.js / WebView). Доступ — one-time покупка `tier=book` (не тарифы Навигатор/Наставник/Мастер). Покупка типографской книги (`tier=book_print`) электронный доступ не открывает. План: `docs/04_workspace/book_reader_plan.md`. CDN upload: `docs/04_workspace/book_cdn_upload.md`.
 
 ## 2. Публичный контракт
 
