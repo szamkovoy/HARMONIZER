@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.23
+version: 1.24
 updated: 2026-12-30
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-30 — Практикумы в каталоге продуктов
+
+В списке продуктов появились восемь практикумов по 9950 ₽. У каждого своя автоцепочка курса и виджет лендинга.
 
 ## 2026-12-30 — Оффер Lava на любой странице каталога
 
