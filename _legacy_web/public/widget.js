@@ -1,5 +1,5 @@
 /*!
- * HARMONIZER landing payment widget.
+ * HARMONIZER landing widget for paid and free products.
  * Embed: <script src="https://zamkovoi.yoga/hz/widget.js" data-id="WIDGET_ID" data-lang="auto" data-api="https://zamkovoi.yoga/hz" async></script>
  *   data-lang: ru | en | de | fr | it | es | pt | nl | auto (browser language; widget main language if no translation).
  *   data-flow: consultation checks that the endpoint returns the matching two-step configuration.
@@ -17,7 +17,7 @@
   "use strict";
 
   var LOCALES = ["ru", "en", "de", "fr", "it", "es", "pt", "nl"];
-  var WIDGET_SCRIPT_VERSION = 2026122201;
+  var WIDGET_SCRIPT_VERSION = 2026123101;
   var counter = 0;
   /** Shared by every copy of this script on the page. Not kept after reload. */
   var PAID_RETURN_SLOT = "__hzPaidReturnId";
@@ -314,10 +314,19 @@
     var card = el("div", { className: "card", lang: data.locale || "ru" });
     root.appendChild(card);
 
-    if (opts.thanks) {
+    var free = data.kind === "free";
+    if (opts.thanks && (!free || opts.preview || opts.received)) {
       card.className += " thanks";
       card.appendChild(el("div", { className: "title", text: t.thanksTitle }));
       card.appendChild(multiline(t.thanksBody, "text"));
+      if (free && t.retryLabel && !opts.preview) {
+        var again = el("button", { type: "button", className: "footer", text: t.retryLabel });
+        again.style.cssText = "background:none;border:0;text-decoration:underline;cursor:pointer";
+        again.addEventListener("click", function () {
+          render(host, data, Object.assign({}, opts, { received: false, thanks: false }));
+        });
+        card.appendChild(again);
+      }
       return;
     }
 
@@ -458,6 +467,7 @@
           card.appendChild(emailInput);
           break;
         case "button":
+          if (free && t.notice) card.appendChild(el("div", { className: "footer", text: t.notice }));
           card.appendChild(errNode);
           card.appendChild(button);
           break;
@@ -493,17 +503,17 @@
         showError(t.errEmail);
         return;
       }
-      if (!state.method) {
+      if (!free && !state.method) {
         showError(t.errUnavailable);
         return;
       }
       var checkoutAttemptId;
-      try { if (opts.credentials) checkoutAttemptId = newRequestId(); }
+      try { if (free || opts.credentials) checkoutAttemptId = newRequestId(); }
       catch (_) { showError(t.errGeneric); return; }
       setBusy(true);
       var sequence = ++submission;
       function currentSubmission() { return isCurrent() && submission === sequence; }
-      var method = state.method;
+      var method = free ? "free" : state.method;
       var via = state.via;
       // The Russian payment form does not open through most VPNs: the browser keeps
       // waiting and this page stays. Give the buyer the button back with a hint.
@@ -517,6 +527,7 @@
       // Invoice creation goes to the base that served the config first; a network
       // error or a 5xx there silently moves to the next independent base.
 
+      var freeDeadline = Date.now() + 27000;
       function sendCheckout(pos) {
         if (!currentSubmission()) return;
         var base = bases[pos];
@@ -536,11 +547,12 @@
             lang: data.locale,
             pageUrl: checkoutPageUrl(data.consultation),
             checkoutAttemptId: checkoutAttemptId,
+            catalogId: free ? data.catalogId : undefined,
             consultationId: opts.credentials && opts.credentials.id,
             consultationToken: opts.credentials && opts.credentials.token,
             website: honeypot.value,
           }),
-        }, CHECKOUT_TIMEOUT_MS)
+        }, free ? Math.max(1, Math.min(9000, freeDeadline - Date.now())) : CHECKOUT_TIMEOUT_MS)
           .then(function (res) {
             if (!currentSubmission()) return;
             if (res.status >= 500 && pos + 1 < bases.length) {
@@ -551,7 +563,19 @@
               return {};
             }).then(function (out) {
               if (!currentSubmission()) return;
-              if (out && out.paymentUrl) {
+              // A lost response may arrive on a different transport while mail is being sent.
+              if (free && res.status === 202 && out && out.pending && Date.now() + 1500 < freeDeadline) {
+                setTimeout(function () { sendCheckout(pos); }, 1500);
+                return;
+              }
+              if (free && res.status === 200 && out && out.received === true) {
+                if (out.successUrl && /^https?:\/\//i.test(out.successUrl)) window.location.href = out.successUrl;
+                else render(host, data, Object.assign({}, opts, {
+                  received: true, thanks: true, contact: { name: name, email: email },
+                }));
+                return;
+              }
+              if (!free && out && out.paymentUrl) {
                 if (data.consultation && opts.credentials) saveConsultationReturn(data.id, opts.credentials);
                 window.location.href = out.paymentUrl;
                 return;
@@ -582,7 +606,7 @@
       sendCheckout(0);
     }
 
-    if (opts.unpaid) showError(t.errUnpaid || t.errGeneric);
+    if (!free && opts.unpaid) showError(t.errUnpaid || t.errGeneric);
 
     button.addEventListener("click", submit);
     [nameInput, emailInput].forEach(function (input) {

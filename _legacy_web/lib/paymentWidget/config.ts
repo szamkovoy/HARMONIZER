@@ -24,7 +24,7 @@ export const WIDGET_PUBLIC_ORIGIN = "https://harmonizer.zamkovoi.yoga";
  */
 export const WIDGET_SCRIPT_ORIGIN = "https://zamkovoi.yoga/hz";
 
-export const WIDGET_SCRIPT_VERSION = 2026122201;
+export const WIDGET_SCRIPT_VERSION = 2026123101;
 // Versioned path for admin preview/recorder on Vercel. Published landing
 // embeds must keep a stable URL regardless of internal script releases.
 export const WIDGET_SCRIPT_PATH = `/widget.js?v=${WIDGET_SCRIPT_VERSION}`;
@@ -248,6 +248,34 @@ export function resolveWidgetLocale(config: WidgetConfig, requested: WidgetLocal
 }
 
 export type ResolvedWidgetTexts = WidgetEditableTexts & WidgetSystemTexts;
+
+export function freeElements(config: WidgetConfig) {
+  return config.elements.filter(e => e.type !== "method" && e.type !== "price");
+}
+
+// Keep the original order of payment controls when switching products in the editor.
+export function freeWidgetTexts(config: WidgetConfig, locale: WidgetLocale) {
+  const [button, thanksTitle, thanksBody, processing, errGeneric, notice, retryLabel] = FREE_TEXTS[locale];
+  const entry = config.texts[locale];
+  return {
+    ...resolveWidgetTexts(config, locale),
+    button: entry?.button?.trim() || button,
+    thanksTitle: entry?.thanksTitle?.trim() || thanksTitle,
+    thanksBody: entry?.thanksBody?.trim() || thanksBody,
+    processing, errGeneric, errUnavailable: errGeneric, notice, retryLabel,
+  };
+}
+
+const FREE_TEXTS: Record<WidgetLocale, [string, string, string, string, string, string, string]> = {
+  ru: ["Получить", "Спасибо!", "Ваша заявка принята.", "Отправляем…", "Не удалось принять заявку. Попробуйте ещё раз чуть позже.", "Оставляя заявку, вы подписываетесь на письма Сергея Замкового, даже если раньше отписались. Отписаться можно в любой момент.", "Заполнить ещё раз"],
+  en: ["Get access", "Thank you!", "We received your request.", "Submitting…", "We couldn't process your request. Please try again later.", "By submitting, you subscribe to Sergei Zamkovoi’s emails, even if you previously unsubscribed. You can unsubscribe at any time.", "Fill in again"],
+  de: ["Erhalten", "Vielen Dank!", "Ihre Anfrage ist eingegangen.", "Wird gesendet…", "Bitte versuchen Sie es später erneut.", "Mit dem Absenden abonnieren Sie die E-Mails von Sergei Zamkovoi, auch nach einer früheren Abmeldung. Sie können sich jederzeit abmelden.", "Erneut ausfüllen"],
+  fr: ["Recevoir", "Merci !", "Votre demande a bien été reçue.", "Envoi…", "Veuillez réessayer un peu plus tard.", "En envoyant ce formulaire, vous vous abonnez aux e-mails de Sergei Zamkovoi, même après un désabonnement. Vous pouvez vous désabonner à tout moment.", "Remplir à nouveau"],
+  it: ["Ricevi", "Grazie!", "Abbiamo ricevuto la tua richiesta.", "Invio…", "Riprova tra poco.", "Con l’invio ti iscrivi alle email di Sergei Zamkovoi, anche dopo una precedente cancellazione. Puoi annullare l’iscrizione in qualsiasi momento.", "Compila di nuovo"],
+  es: ["Recibir", "¡Gracias!", "Hemos recibido tu solicitud.", "Enviando…", "Vuelve a intentarlo más tarde.", "Al enviar el formulario te suscribes a los correos de Sergei Zamkovoi, aunque te hayas dado de baja antes. Puedes darte de baja en cualquier momento.", "Volver a rellenar"],
+  pt: ["Receber", "Obrigado!", "Recebemos o seu pedido.", "A enviar…", "Tente novamente mais tarde.", "Ao enviar o formulário, subscreve os e-mails de Sergei Zamkovoi, mesmo que já tenha cancelado a subscrição. Pode cancelar a qualquer momento.", "Preencher de novo"],
+  nl: ["Ontvangen", "Bedankt!", "We hebben je aanvraag ontvangen.", "Verzenden…", "Probeer het later opnieuw.", "Door dit formulier te versturen meld je je aan voor e-mails van Sergei Zamkovoi, ook als je je eerder hebt afgemeld. Je kunt je altijd afmelden.", "Opnieuw invullen"],
+};
 
 export function resolveWidgetTexts(config: WidgetConfig, locale: WidgetLocale): ResolvedWidgetTexts {
   const defaults = getWidgetEditableDefaults(locale);

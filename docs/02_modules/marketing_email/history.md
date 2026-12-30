@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/history
 title: Marketing Email History
-version: 1.58
-updated: 2026-12-25
+version: 1.60
+updated: 2026-12-31
 depends_on: [02_modules/marketing_email/spec]
 code_refs:
   [
@@ -28,6 +28,10 @@ code_refs:
     supabase/migrations/20261021132659_email_campaign_send_status_backfill.sql,
   ]
 ---
+
+## 2026-12-31 — Повторная подписка с лендинга
+
+Добавлены возврат в общую базу с новой точкой отсчёта непрочитанных писем и перезапуск выбранной ручной цепочки.
 
 ## 2026-12-25 — Автоцепочка вместо письма каталога
 

@@ -1,9 +1,10 @@
 import { createServiceSupabase, errorResponse, json, requireAdmin } from "../../_utils/supabase";
+import { saveCatalogProduct } from "./saveCatalogProduct";
 import { loadCatalogRows, withLavaOffers } from "./catalogItem";
 
 export const runtime = "nodejs";
 
-/** Каталог продуктов: SKU ЮKassa (RUB) + привязанный оффер Lava (цены read-only). */
+/** Каталог продуктов: платные и бесплатные. */
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
@@ -14,4 +15,9 @@ export async function GET(req: Request) {
   } catch (error) {
     return errorResponse(error);
   }
+}
+
+/** Only free products can be created from the editor. */
+export async function POST(req: Request) {
+  return saveCatalogProduct(req, null);
 }

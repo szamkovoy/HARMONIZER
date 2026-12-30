@@ -1,8 +1,8 @@
 ---
 id: 02_modules/account_web/dependencies
 title: Account Web Dependencies
-version: 1.26
-updated: 2026-12-24
+version: 1.27
+updated: 2026-12-31
 depends_on: [02_modules/account_web/spec]
 code_refs:
   [
@@ -18,6 +18,8 @@ code_refs:
 ---
 
 ## 1. Зависит от
+
+- `marketing_email` — регистрация бесплатного продукта использует контакт и обычную автоцепочку с ручным запуском. Исключения из очистки Auth и возврат в общую базу см. в `marketing_email/spec.md`.
 
 - **`profile` (auth)** — `useAuth()` даёт `authUser`, `profile`, `refreshProfile`, `signOut`; OTT-запрос и `deleteAccountRemote` подписываются `getSupabaseAccessToken()`. `MembershipEventsBridge` монтируется в `app/_layout.tsx` строго под `AuthProvider`. Профиль вызывает `DELETE /api/account/delete` при «Удалить аккаунт».
 - **`subscription`** — `baseTierFromRow` / `hasActiveTrial` / `TIER_ORDER` для детекта смены уровня; `VISIBLE_PAID_PRODUCT_TIERS` для `upgradeTiers` в overview. Сервер использует vendored-копию `_legacy_web/modules/access` (`scripts/sync-vercel-server-modules.mjs`).

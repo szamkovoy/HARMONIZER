@@ -648,6 +648,7 @@ function renderWithBases(
   fetchImpl: (url: string, init?: unknown) => Promise<unknown>,
   apiBases?: string[],
   apiBase?: string,
+  data: Record<string, unknown> = CHECKOUT_DATA,
 ) {
   const document = {
     currentScript: null,
@@ -664,6 +665,7 @@ function renderWithBases(
     },
   };
   const window = {
+    crypto: webcrypto,
     history: { state: null, replaceState() {} },
     location: { href: "https://site.ru/landing" },
     navigator: { language: "ru", languages: ["ru"] },
@@ -689,9 +691,51 @@ function renderWithBases(
   runInContext(source, context);
   const host = miniNode("div");
   (window as unknown as { HarmonizerWidget?: { render: (host: MiniNode, data: unknown, opts: unknown) => void } })
-    .HarmonizerWidget?.render(host, CHECKOUT_DATA, { preview: false, apiBases, apiBase });
+    .HarmonizerWidget?.render(host, data, { preview: false, apiBases, apiBase });
   return { window, host, calls };
 }
+
+describe("free form in the landing script", () => {
+  const data = {
+    ...CHECKOUT_DATA, kind: "free", catalogId: "free-product", methods: [], defaultMethod: null,
+    elements: CHECKOUT_DATA.elements.filter(e => e.type !== "method"),
+    texts: { ...CHECKOUT_DATA.texts, notice: "Subscription", button: "Get", retryLabel: "Again", thanksTitle: "Done", thanksBody: "Thank you" },
+  };
+  it("blocks double clicks, reuses the request on fallback and replaces the form inline", async () => {
+    const page = renderWithBases(async url => {
+      if (url.startsWith("https://a.test/")) throw new Error("offline");
+      return { status: 200, json: async () => ({ received: true, successUrl: null }) };
+    }, ["https://a.test", "https://b.test"], undefined, data);
+    expect(findNode(page.host, n => n.textContent === "Subscription")).toBeTruthy();
+    pressPay(page.host);
+    pressPay(page.host);
+    await flushMicrotasks(20);
+    expect(page.calls).toHaveLength(2);
+    const bodies = page.calls.map(c => JSON.parse((c.init as RequestInit).body as string));
+    expect(bodies[0]).toMatchObject({ method: "free", catalogId: "free-product", checkoutAttemptId: expect.any(String) });
+    expect(bodies[0]).toEqual(bodies[1]);
+    expect(findNode(page.host, n => n.textContent === "Done")).toBeTruthy();
+    expect(findNode(page.host, n => n.attrs.type === "email")).toBeNull();
+    expect(page.window.location.href).toBe("https://site.ru/landing");
+    const again = findNode(page.host, n => n.textContent === "Again")!;
+    again.listeners.click[0]();
+    expect(findNode(page.host, n => n.attrs.type === "email")?.value).toBe(bodies[0].email);
+    pressPay(page.host);
+    await flushMicrotasks(20);
+    expect(JSON.parse((page.calls[2].init as RequestInit).body as string).checkoutAttemptId)
+      .not.toBe(bodies[0].checkoutAttemptId);
+  });
+
+  it("goes straight to the configured site after success", async () => {
+    const successUrl = "https://site.ru/course/";
+    const page = renderWithBases(async () => ({
+      status: 200, json: async () => ({ received: true, successUrl }),
+    }), ["https://a.test"], undefined, data);
+    pressPay(page.host);
+    await flushMicrotasks(20);
+    expect(page.window.location.href).toBe(successUrl);
+  });
+});
 
 describe("widget checkout fallbacks", () => {
   it("moves invoice creation to the next base when the first drops the request", async () => {

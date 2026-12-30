@@ -1,5 +1,5 @@
 /**
- * Public landing payment widget: config + prices for /api/widget/:id and checkout.
+ * Public landing widget: config + optional prices for /api/widget/:id and checkout.
  * Embedded on third-party sites, so CORS is open; nothing here needs a session.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,7 +40,7 @@ export type WidgetCatalogRow = {
   currency: string;
   title: string;
   description: string | null;
-  product_kind: "subscription" | "one_time";
+  product_kind: "subscription" | "one_time" | "free";
   lava_offer_id: string | null;
   product_ref: string | null;
   active: boolean;
@@ -95,7 +95,7 @@ export async function resolveWidgetOffer(
 ): Promise<WidgetOffer> {
   const catalog = widget.catalog;
   const out: WidgetOffer = { ru: null, int: null };
-  if (!widget.active || !catalog?.active) return out;
+  if (!widget.active || !catalog?.active || catalog.product_kind === "free") return out;
   const mode = widget.config.paymentMode;
 
   if (options.method !== "int" && mode !== "int" && isPaymentProviderEnabled("yookassa") && catalog.currency === "RUB" && catalog.amount > 0) {

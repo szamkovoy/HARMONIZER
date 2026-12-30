@@ -33,15 +33,16 @@ type CatalogItem = {
   webinar_window_days: number | null;
   letter_subject_i18n: Record<string, string>;
   letter_body_i18n: Record<string, string>;
-  after_pay_mode: "letter" | "automation";
+  after_pay_mode: "letter" | "automation" | "none";
   automation_id: string | null;
   product_ref: string | null;
   lava: LavaOfferSummary | null;
 };
 
-type AutomationOption = { id: string; name: string; trigger_type: string };
+type AutomationOption = { id: string; name: string; trigger_type: string; is_active: boolean; steps: unknown[] };
 
 const TIER_LABELS: Record<string, string> = {
+  free: "Бесплатно",
   oracle: "Наставник",
   master: "Мастер",
   webinar: "Вебинар",
@@ -59,6 +60,7 @@ const TIER_LABELS: Record<string, string> = {
 };
 
 const KIND_LABELS: Record<string, string> = {
+  free: "материал на сайте",
   subscription: "подписка (30 дней)",
   one_time: "разовая покупка",
 };
@@ -117,7 +119,12 @@ function AdminPaymentCatalogPage() {
     void load();
   }, [load]);
 
-  const editing = items?.find((i) => i.id === editingId) ?? null;
+  const editing: CatalogItem | null = editingId === "new" ? {
+    id: "", title: "", description: null, product_kind: "free", tier: "free", provider: "free",
+    active: true, amount: 0, currency: "RUB", updated_at: "", lava: null, lava_offer_id: null,
+    webinar_credits: null, webinar_window_days: null, product_ref: null, automation_id: null,
+    letter_body_i18n: {}, letter_subject_i18n: {}, after_pay_mode: "none",
+  } : items?.find((i) => i.id === editingId) ?? null;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -138,12 +145,17 @@ function AdminPaymentCatalogPage() {
       )}
       <h1 className="text-xl font-bold text-zinc-900">Каталог продуктов</h1>
       <p className="mb-5 text-sm text-zinc-500">
-        Продукт — это SKU ЮKassa (рубли) и привязанный к нему оффер Lava.top (евро и доллары).
-        Цены Lava меняются в кабинете Lava, здесь они только показаны.
+        Продукт определяет, что получит человек. Оформление формы и переход на страницу задаются в виджете.
       </p>
+      {!editing && items && (
+        <button type="button" onClick={() => openProduct("new")}
+          className="mb-4 rounded-lg bg-emerald-700 px-4 py-2 text-sm text-white hover:bg-emerald-800">
+          Создать бесплатный продукт
+        </button>
+      )}
 
       {error ? <p className="text-sm text-red-500">{error}</p> : null}
-      {lavaError ? (
+      {lavaError && editing?.product_kind !== "free" ? (
         <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Lava.top не ответила, цены Lava не показаны: {lavaError}
         </p>
@@ -160,7 +172,7 @@ function AdminPaymentCatalogPage() {
           item={editing}
           onClose={closeProduct}
           onSaved={(next) => {
-            setItems((prev) => prev?.map((i) => (i.id === next.id ? next : i)) ?? prev);
+            setItems((prev) => editing.id ? prev?.map((i) => (i.id === next.id ? next : i)) ?? prev : [next, ...(prev ?? [])]);
             closeProduct();
           }}
         />
@@ -181,7 +193,11 @@ function AdminPaymentCatalogPage() {
                 {!item.active ? <span className="text-amber-600">выключен</span> : null}
               </div>
               <h2 className="text-base font-semibold text-zinc-900">{item.title}</h2>
-              <dl className="mt-2 space-y-0.5 text-sm">
+              {item.product_kind === "free" ? (
+                <p className="mt-2 text-sm text-zinc-600">
+                  {{ none: "Без письма", letter: "Одиночное письмо", automation: "Автоцепочка" }[item.after_pay_mode]}
+                </p>
+              ) : <dl className="mt-2 space-y-0.5 text-sm">
                 <div className="flex gap-2">
                   <dt className="w-24 shrink-0 text-zinc-500">ЮKassa</dt>
                   <dd className="font-medium text-zinc-900">{money(item.amount, item.currency)}</dd>
@@ -200,7 +216,7 @@ function AdminPaymentCatalogPage() {
                     </dd>
                   </div>
                 ) : null}
-              </dl>
+              </dl>}
             </button>
           ))}
         </div>
@@ -229,6 +245,8 @@ function CatalogEditor(props: {
   onSaved: (item: CatalogItem) => void;
 }) {
   const { item } = props;
+  const free = item.product_kind === "free";
+  const [active, setActive] = useState(item.active);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description ?? "");
   const [amount, setAmount] = useState(String(item.amount));
@@ -238,9 +256,7 @@ function CatalogEditor(props: {
   const [days, setDays] = useState(item.webinar_window_days ? String(item.webinar_window_days) : "");
   const [subjects, setSubjects] = useState<Record<string, string>>(item.letter_subject_i18n ?? {});
   const [bodies, setBodies] = useState<Record<string, string>>(item.letter_body_i18n ?? {});
-  const [afterPay, setAfterPay] = useState<"letter" | "automation">(
-    item.after_pay_mode === "automation" ? "automation" : "letter",
-  );
+  const [afterPay, setAfterPay] = useState<CatalogItem["after_pay_mode"]>(item.after_pay_mode ?? "letter");
   const [automationId, setAutomationId] = useState(item.automation_id ?? "");
   const [automations, setAutomations] = useState<AutomationOption[] | null>(null);
   const [locale, setLocale] = useState<WidgetLocale>("ru");
@@ -298,12 +314,11 @@ function CatalogEditor(props: {
     setError(null);
     try {
       const value = Number(String(amount).replace(",", "."));
-      if (!Number.isFinite(value) || value <= 0) throw new Error("Стоимость должна быть положительным числом");
+      if (!free && (!Number.isFinite(value) || value <= 0)) throw new Error("Стоимость должна быть положительным числом");
       const payload: Record<string, unknown> = {
         title: title.trim(),
         description: description.trim() || null,
-        amount: value,
-        lava_offer_id: offerId,
+        ...(free ? { active } : { amount: value, lava_offer_id: offerId }),
         letter_subject_i18n: subjects,
         letter_body_i18n: bodies,
         after_pay_mode: afterPay,
@@ -316,8 +331,8 @@ function CatalogEditor(props: {
         payload.webinar_credits = credits.trim() ? Number(credits) : null;
         payload.webinar_window_days = days.trim() ? Number(days) : null;
       }
-      const { item: saved } = await adminFetch<{ item: CatalogItem }>(`/api/admin/payment-catalog/${item.id}`, {
-        method: "PATCH",
+      const { item: saved } = await adminFetch<{ item: CatalogItem }>(item.id ? `/api/admin/payment-catalog/${item.id}` : "/api/admin/payment-catalog", {
+        method: item.id ? "PATCH" : "POST",
         body: JSON.stringify(payload),
       });
       props.onSaved(saved);
@@ -346,11 +361,11 @@ function CatalogEditor(props: {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-xs text-zinc-500 sm:col-span-2">
-          Название (уходит в платёж ЮKassa)
+          {free ? "Название" : "Название (уходит в платёж ЮKassa)"}
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={128} className={input} />
         </label>
         <label className="block text-xs text-zinc-500 sm:col-span-2">
-          Описание в ЮKassa
+          {free ? "Описание" : "Описание в ЮKassa"}
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -360,6 +375,12 @@ function CatalogEditor(props: {
           />
           <span className="mt-0.5 block text-[11px] text-zinc-400">{description.length}/128</span>
         </label>
+        {free ? (
+          <label className="flex items-center gap-2 text-sm text-zinc-700">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            Продукт включён
+          </label>
+        ) : <>
         <label className="block text-xs text-zinc-500">
           Цена ЮKassa ({item.currency})
           <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className={input} />
@@ -399,6 +420,7 @@ function CatalogEditor(props: {
           </div>
         </div>
 
+        </>}
         {isWebinar ? (
           <>
             <label className="block text-xs text-zinc-500">
@@ -419,7 +441,15 @@ function CatalogEditor(props: {
       </div>
 
       <div className="mt-6 border-t border-zinc-100 pt-4">
-        <h3 className="text-sm font-semibold text-zinc-900">После оплаты</h3>
+        <h3 className="text-sm font-semibold text-zinc-900">{free ? "После получения" : "После оплаты"}</h3>
+        {free && <p className="mt-2 text-xs text-zinc-500">
+          Заявка возобновляет общую рассылку. Повторная заявка запускает выбранную цепочку сначала.
+          Доступ к урокам в приложении и вебинарам не выдаётся.
+        </p>}
+        {free && <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="radio" name="free-action" checked={afterPay === "none"} onChange={() => setAfterPay("none")} />
+          Не отправлять письмо
+        </label>}
         <div className="mt-2 space-y-2 text-sm text-zinc-800">
           <label className="flex items-start gap-2">
             <input
@@ -429,7 +459,7 @@ function CatalogEditor(props: {
               onChange={() => setAfterPay("letter")}
               className="mt-1"
             />
-            <span>После оплаты отправить одиночное письмо</span>
+            <span>Отправить одиночное письмо</span>
           </label>
           <label className="flex items-start gap-2">
             <input
@@ -439,7 +469,7 @@ function CatalogEditor(props: {
               onChange={() => setAfterPay("automation")}
               className="mt-1"
             />
-            <span>После оплаты отправить автоцепочку писем</span>
+            <span>Запустить автоцепочку писем</span>
           </label>
         </div>
 
@@ -452,7 +482,7 @@ function CatalogEditor(props: {
               className={input}
             >
               <option value="">Выберите автоцепочку</option>
-              {(automations ?? []).map((a) => (
+              {(automations ?? []).filter(a => !free || (a.trigger_type === "manual" && a.is_active && a.steps.length)).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                   {a.trigger_type === "course" ? " · курс" : ""}
@@ -462,11 +492,12 @@ function CatalogEditor(props: {
             {automations === null ? (
               <span className="mt-1 block text-[11px] text-zinc-400">Загружаю список цепочек…</span>
             ) : null}
+            {free && <span className="mt-1 block text-xs">Доступны включённые цепочки с ручным запуском и хотя бы одним письмом.</span>}
           </label>
-        ) : (
+        ) : afterPay === "letter" && (
           <>
             <p className="mb-3 mt-3 text-xs text-zinc-500">
-              Уходит сразу после оплаты на языке, на котором был показан виджет (если перевода нет — на русском).
+              Уходит сразу после {free ? "заявки" : "оплаты"} на языке, на котором был показан виджет (если перевода нет — на русском).
               {" {{name}}"} — имя из формы. Пустая строка — новый абзац, ссылки становятся кликабельными.
             </p>
             <LocaleTabs

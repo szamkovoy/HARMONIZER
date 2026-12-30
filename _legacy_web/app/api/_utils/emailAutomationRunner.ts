@@ -813,6 +813,14 @@ export async function processDueAutomationSteps(
       trackId,
     });
 
+    // A widget can restart this chain while a cron batch is already in memory.
+    if (automation.trigger_type === "manual") {
+      const { data: active, error } = await db.from("email_automation_enrollments").select("id")
+        .eq("id", enrollment.id).eq("status", "active")
+        .eq("current_position", enrollment.current_position).maybeSingle();
+      if (error) throw error;
+      if (!active) { skipped += 1; continue; }
+    }
     const result = await sendMarketingEmail({
       to: contact.email,
       subject,
@@ -917,7 +925,7 @@ async function advanceEnrollment(
         next_step_at: null,
         updated_at: nowIso,
       })
-      .eq("id", enrollment.id);
+      .eq("id", enrollment.id).eq("status", "active");
     return;
   }
   const delayMs = Math.max(0, Number(nextStep.delay_hours) || 0) * 3600_000;
@@ -928,7 +936,7 @@ async function advanceEnrollment(
       next_step_at: new Date(Date.now() + delayMs).toISOString(),
       updated_at: nowIso,
     })
-    .eq("id", enrollment.id);
+    .eq("id", enrollment.id).eq("status", "active");
 }
 
 /** Prefix failures with the phase so `[api] <stage>: <message>` in Vercel logs is actionable. */

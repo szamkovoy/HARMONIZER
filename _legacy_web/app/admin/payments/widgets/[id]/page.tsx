@@ -12,6 +12,7 @@ import {
   WIDGET_SCRIPT_PATH,
   WIDGET_SCRIPT_VERSION,
   WIDGET_FONT_OPTIONS,
+  freeElements, freeWidgetTexts, normalizeHttpUrl,
   normalizeWidgetConfig,
   resolveWidgetLocale,
   resolveWidgetTexts,
@@ -189,6 +190,7 @@ export default function AdminPaymentWidgetEditorPage() {
 
   const product = catalog.find((c) => c.id === catalogId);
 
+  const free = product?.product_kind === "free";
   const setText = useCallback((loc: WidgetLocale, key: keyof WidgetEditableTexts, value: string) => {
     setConfig((prev) => ({
       ...prev,
@@ -201,7 +203,7 @@ export default function AdminPaymentWidgetEditorPage() {
   }, []);
 
   const editingQuestion = config.consultation && step === "question";
-  const formElements = editingQuestion ? config.questionElements : config.elements;
+  const formElements = editingQuestion ? config.questionElements : free ? freeElements(config) : config.elements;
 
   function chooseStep(next: WidgetStep) {
     setStep(next);
@@ -227,6 +229,15 @@ export default function AdminPaymentWidgetEditorPage() {
   }
 
   function updateElement(index: number, delta?: number) {
+    if (free) {
+      setConfig(prev => {
+        const reordered = changeElements(freeElements(prev), index, delta);
+        let cursor = 0;
+        return { ...prev, elements: prev.elements.map(e =>
+          e.type === "method" || e.type === "price" ? e : reordered[cursor++]) };
+      });
+      return;
+    }
     setConfig((prev) => editingQuestion
       ? { ...prev, questionElements: changeElements(prev.questionElements, index, delta) }
       : { ...prev, elements: changeElements(prev.elements, index, delta) },
@@ -268,6 +279,9 @@ export default function AdminPaymentWidgetEditorPage() {
     setSaving(true);
     setError(null);
     try {
+      if (config.successUrl?.trim() && !normalizeHttpUrl(config.successUrl)) {
+        throw new Error("Укажите полный адрес страницы с https:// или оставьте поле пустым");
+      }
       const { item } = await adminFetch<{ item: WidgetItem }>(`/api/admin/payment-widgets/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ title, catalog_id: catalogId, active, config }),
@@ -283,7 +297,7 @@ export default function AdminPaymentWidgetEditorPage() {
   }
 
   const previewData = useMemo(() => {
-    const ru = product && product.currency === "RUB" ? { amount: product.amount, currency: "RUB" } : null;
+    const ru = !free && product && product.currency === "RUB" ? { amount: product.amount, currency: "RUB" } : null;
     const int = lavaPreviewPrice(product);
     const all: WidgetMethod[] = [];
     if (ru && config.paymentMode !== "int") all.push("ru");
@@ -292,11 +306,11 @@ export default function AdminPaymentWidgetEditorPage() {
       id,
       locale,
       available: true,
-      texts: resolveWidgetTexts(config, locale),
+      texts: free ? freeWidgetTexts(config, locale) : resolveWidgetTexts(config, locale),
       consultation: config.consultation,
       paymentMode: config.paymentMode,
       requireName: config.requireName,
-      elements: config.elements,
+      elements: free ? freeElements(config) : config.elements,
       questionElements: config.questionElements,
       style: config.style,
       kind: product?.product_kind ?? "one_time",
@@ -304,7 +318,7 @@ export default function AdminPaymentWidgetEditorPage() {
       methods: all,
       defaultMethod: all.includes(previewMethod) ? previewMethod : (all[0] ?? null),
     };
-  }, [config, id, locale, previewMethod, product]);
+  }, [config, id, locale, previewMethod, product, free]);
 
   const fallsBack = resolveWidgetLocale(config, locale) !== locale;
 
@@ -324,7 +338,7 @@ export default function AdminPaymentWidgetEditorPage() {
 
   const textField = (key: keyof WidgetEditableTexts) => {
     const value = config.texts[locale]?.[key] ?? "";
-    const placeholder = getWidgetEditableDefaults(locale)[key] || (key.startsWith("reminder") ? "Стандартный текст письма" : "не показывается, пока пусто");
+    const placeholder = (free ? freeWidgetTexts({ ...config, texts: {} }, locale) : getWidgetEditableDefaults(locale))[key] || (key.startsWith("reminder") ? "Стандартный текст письма" : "не показывается, пока пусто");
     return (
       <label key={key} className="block text-xs text-zinc-500">
         {FIELD_LABELS[key]} ({locale.toUpperCase()})
@@ -375,28 +389,47 @@ export default function AdminPaymentWidgetEditorPage() {
                   }
                   chooseStep(consultation ? "question" : "payment");
                 }}>
-                <option value="payment">Оплата</option>
-                <option value="consultation">Вопрос перед оплатой</option>
+                <option value="payment">{free ? "Бесплатное получение" : "Оплата"}</option>
+                <option value="consultation" disabled={free}>Вопрос перед оплатой</option>
               </select>
             </label>
             <label className="block text-xs text-zinc-500">
               Продукт из каталога
               <select
                 value={catalogId ?? ""}
-                onChange={(e) => setCatalogId(e.target.value || null)}
+                onChange={(e) => {
+                  const value = e.target.value || null;
+                  const nextFree = catalog.find(c => c.id === value)?.product_kind === "free";
+                  if (nextFree !== free) {
+                    chooseStep("payment");
+                    // Preserve authored texts, but drop the exact defaults of the previous mode.
+                    if (product && value) setConfig(prev => ({
+                      ...prev, texts: Object.fromEntries(Object.entries(prev.texts).map(([lang, entry]) => {
+                        const next = { ...entry };
+                        const defaults = free ? freeWidgetTexts({ ...prev, texts: {} }, lang as WidgetLocale)
+                          : getWidgetEditableDefaults(lang as WidgetLocale);
+                        for (const key of ["button", "thanksTitle", "thanksBody"] as const) {
+                          if (next[key]?.trim() === defaults[key]) delete next[key];
+                        }
+                        return [lang, next];
+                      })),
+                    }));
+                  }
+                  setCatalogId(value);
+                }}
                 className={inputCls}
               >
                 <option value="">— не выбран —</option>
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id} disabled={config.consultation && c.product_kind !== "one_time"}>
-                    {c.title} · {c.amount} {c.currency}
+                    {c.title} · {c.product_kind === "free" ? "бесплатно" : `${c.amount} ${c.currency}`}
                     {!c.active ? " (выключен)" : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="block text-xs text-zinc-500">
-              Страница «Спасибо» после оплаты (необязательно)
+              {free ? "Перейти на страницу после получения (необязательно)" : "Страница «Спасибо» после оплаты (необязательно)"}
               <input
                 value={config.successUrl ?? ""}
                 onChange={(e) => setConfig({ ...config, successUrl: e.target.value || null })}
@@ -404,8 +437,8 @@ export default function AdminPaymentWidgetEditorPage() {
                 className={inputCls}
               />
               <span className="mt-1 block text-[11px] text-zinc-400">
-                Если не указана: после международной карты остаётся страница Lava, после российской
-                покупатель возвращается на лендинг и видит благодарность в самом виджете.
+                {free ? "Оставьте поле пустым, чтобы показать благодарность в виджете. Если заполните, сразу откроется указанная страница."
+                  : "Без ссылки после международной карты остаётся страница Lava, после российской покупатель возвращается на лендинг и видит благодарность в виджете."}
               </span>
             </label>
             <label className="flex items-center gap-2 text-sm text-zinc-700">
@@ -489,7 +522,7 @@ export default function AdminPaymentWidgetEditorPage() {
           {selected && selected !== "style" ? (
             <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
               <h2 className="text-sm font-semibold text-zinc-900">
-                {selected === "thanks" ? "Благодарность после оплаты" : selected === "reminder" ? "Письмо-напоминание" : ELEMENT_LABELS[selected]}
+                {selected === "thanks" ? (free ? "Благодарность после получения" : "Благодарность после оплаты") : selected === "reminder" ? "Письмо-напоминание" : ELEMENT_LABELS[selected]}
               </h2>
               {selected === "questionInput" ? (
                 <p className="text-xs text-zinc-500">Клиент может написать вопрос или записать его голосом.</p>
@@ -573,7 +606,7 @@ export default function AdminPaymentWidgetEditorPage() {
             </div>
             <p className="text-[11px] text-zinc-400">
               В WordPress — блок «HTML». Если перевода на язык браузера нет, показывается русский вариант.
-              Письмо покупателю уходит на языке, на котором был показан виджет. На одной странице можно
+              На одной странице можно
               вставить несколько виджетов, в том числе один и тот же.
             </p>
           </section>
@@ -581,7 +614,7 @@ export default function AdminPaymentWidgetEditorPage() {
 
         <div className="lg:sticky lg:top-4 lg:self-start">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <span>{previewThanks ? "После оплаты" : config.consultation
+            <span>{previewThanks ? (free ? "После получения" : "После оплаты") : config.consultation
               ? (editingQuestion ? "Предпросмотр · Вопрос" : "Предпросмотр · Оплата")
               : "Предпросмотр"}</span>
             <select
@@ -595,7 +628,7 @@ export default function AdminPaymentWidgetEditorPage() {
                 </option>
               ))}
             </select>
-            {!editingQuestion && !previewThanks && (
+            {!free && !editingQuestion && !previewThanks && (
               <select
                 value={previewMethod}
                 onChange={(e) => setPreviewMethod(e.target.value as WidgetMethod)}
@@ -607,17 +640,17 @@ export default function AdminPaymentWidgetEditorPage() {
             )}
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={previewThanks} onChange={(e) => setPreviewThanks(e.target.checked)} />
-              после оплаты
+              {free ? "после получения" : "после оплаты"}
             </label>
           </div>
           <WidgetPreview data={previewData} thanks={previewThanks} step={config.consultation ? step : undefined} />
-          {!product ? <p className="mt-2 text-xs text-amber-700">Выберите продукт — без него виджет не принимает оплату.</p> : null}
-          {product && !product.lava && config.paymentMode !== "ru" ? (
+          {!product ? <p className="mt-2 text-xs text-amber-700">Выберите продукт из каталога.</p> : null}
+          {!free && product && !product.lava && config.paymentMode !== "ru" ? (
             <p className="mt-2 text-xs text-amber-700">
               У продукта нет оффера Lava — международная карта не будет показана. Привяжите его в каталоге.
             </p>
           ) : null}
-          {!editingQuestion && !previewThanks && (
+          {!free && !editingQuestion && !previewThanks && (
             <p className="mt-2 text-[11px] text-zinc-400">
               Международная цена в предпросмотре — в евро; посетители из США увидят цену в долларах.
             </p>

@@ -76,9 +76,9 @@ export default function AdminPaymentWidgetsPage() {
       </Link>
       <div className="mb-5 flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-zinc-900">Виджеты оплаты</h1>
+          <h1 className="text-xl font-bold text-zinc-900">Виджеты лендингов</h1>
           <p className="text-sm text-zinc-500">
-            Форма оплаты для лендингов: вставляется одной строкой кода. Продукт и цены — из каталога.
+            Платные и бесплатные продукты из каталога. Для вставки на сайт достаточно одной строки кода.
           </p>
         </div>
         <button
@@ -108,7 +108,7 @@ export default function AdminPaymentWidgetsPage() {
             <Link href={`/admin/payments/widgets/${row.id}`} className="min-w-0 flex-1">
               <p className="truncate font-semibold text-zinc-900">{row.title}</p>
               <p className="truncate text-sm text-zinc-500">
-                {row.catalog ? row.catalog.title : "продукт не выбран"}
+                {row.catalog ? row.catalog.title + (row.catalog.tier === "free" ? " · бесплатно" : "") : "продукт не выбран"}
                 {!row.active ? <span className="ml-2 text-amber-600">выключен</span> : null}
               </p>
             </Link>

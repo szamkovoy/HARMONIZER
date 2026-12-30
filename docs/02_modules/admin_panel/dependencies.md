@@ -1,8 +1,8 @@
 ---
 id: 02_modules/admin_panel/dependencies
 title: Admin Panel Dependencies
-version: 1.6
-updated: 2026-12-23
+version: 1.7
+updated: 2026-12-31
 depends_on: [02_modules/subscription/spec, 02_modules/infra/spec]
 code_refs:
   [
@@ -19,6 +19,8 @@ code_refs:
 ---
 
 ## 1. Зависит от
+
+- `account_web` и `marketing_email` — бесплатная форма зависит от типа продукта, список доступных цепочек ограничен активными ручными цепочками с шагами.
 
 - **`courses`** — GET списка автоцепочек выводит реальные course_delay_days из уроков/настроек курса без редактирования; `POST /api/admin/courses/tests` (requireAdmin) поддерживает prepare (courseSlug)/start (testMode content по умолчанию, timed отдельно)/cleanup с отдельным явным подтверждением старта/очистки. Название course_lessons редактируется отдельно от письма (PATCH {title} без blocks). Письма курса доступны в существующем редакторе; тип `course` нельзя менять на generic. Подсказка объясняет календарь курса; delay_hours отдельных шагов его не меняет. Пауза письма не приостанавливает выдачу уроков.
 

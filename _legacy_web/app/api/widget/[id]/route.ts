@@ -1,6 +1,7 @@
 import { resolveIpCountry } from "../../_utils/ipCountry";
 import { createServiceSupabase, errorResponse } from "../../_utils/supabase";
 import {
+  freeElements, freeWidgetTexts,
   defaultWidgetMethod,
   resolveWidgetLocale,
   resolveWidgetTexts,
@@ -32,18 +33,31 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const { id } = await ctx.params;
     const url = new URL(req.url);
     const db = createServiceSupabase({ fetchTimeoutMs: 5_000 });
-    const [widgetResult, geoResult] = await Promise.all([
-      loadWidget(db, id).then((widget) => ({ widget, ms: Date.now() - started })),
-      resolveIpCountry(req.headers).then((geo) => ({ geo, ms: Date.now() - started })),
-    ]);
-    const { widget } = widgetResult;
+    // Keep geo and database latency parallel for the existing paid landing pages.
+    // The free response never waits for geo, even if its lookup fails.
+    const geoTask = resolveIpCountry(req.headers)
+      .catch(() => ({ country: "", source: "none" }))
+      .then(geo => ({ geo, ms: Date.now() - started }));
+    const widget = await loadWidget(db, id);
+    const widgetMs = Date.now() - started;
     if (!widget) return widgetJson({ error: "widget_not_found" }, { status: 404 });
 
     const requested = asWidgetLocale(url.searchParams.get("lang"));
     const locale = resolveWidgetLocale(widget.config, requested);
-    const { reminderSubject: _subject, reminderBody: _body, ...texts } = resolveWidgetTexts(widget.config, locale);
+    const free = widget.catalog?.product_kind === "free";
+    const resolved = (free ? freeWidgetTexts : resolveWidgetTexts)(widget.config, locale);
+    const texts = Object.fromEntries(Object.entries(resolved)
+      .filter(([key]) => key !== "reminderSubject" && key !== "reminderBody"));
 
-    const { geo } = geoResult;
+    if (free) {
+      return widgetJson({
+        id: widget.id, locale, kind: "free", catalogId: widget.catalog!.id,
+        available: widget.active && widget.catalog!.active && !widget.config.consultation,
+        texts, requireName: widget.config.requireName, elements: freeElements(widget.config),
+        style: widget.config.style, methods: [], defaultMethod: null,
+      });
+    }
+    const { geo, ms: geoMs } = await geoTask;
     const country = geo.country || null;
     const offerStarted = Date.now();
     // International prices come from the shared catalog cache, not a live Lava call.
@@ -53,7 +67,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const preferred = defaultWidgetMethod({ country, timeZone: url.searchParams.get("tz") });
     const defaultMethod = methods.includes(preferred) ? preferred : (methods[0] ?? null);
     console.info("[widget-config] timing ms", id, {
-      widget: widgetResult.ms, geo: geoResult.ms, offer: Date.now() - offerStarted,
+      widget: widgetMs, geo: geoMs, offer: Date.now() - offerStarted,
       total: Date.now() - started, geoSource: geo.source, methods,
     });
 

@@ -1,11 +1,15 @@
 ---
 id: 02_modules/admin_panel/history
 title: Admin Panel History
-version: 1.24
-updated: 2026-12-30
+version: 1.25
+updated: 2026-12-31
 depends_on: [02_modules/subscription/spec]
 code_refs: [supabase/migrations/20260708010000_admin_panel_tier_foundation.sql]
 ---
+
+## 2026-12-31 — Бесплатные продукты и виджеты лендингов
+
+В каталоге появилась самостоятельная выдача бесплатного материала. Редактор виджета подстраивается под выбранный продукт.
 
 ## 2026-12-30 — Практикумы в каталоге продуктов
 

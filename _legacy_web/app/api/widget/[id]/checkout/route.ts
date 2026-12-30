@@ -1,3 +1,4 @@
+import { receiveFreeProduct } from "../../freeWidget";
 import { randomUUID } from "crypto";
 
 import { tokenHash, uuidPattern, verifyResumeToken } from "../../../_utils/consultationTokens";
@@ -36,6 +37,7 @@ export function OPTIONS() {
 }
 
 type CheckoutBody = {
+  catalogId?: string;
   name?: string;
   email?: string;
   method?: string;
@@ -55,14 +57,17 @@ const RECENT_MAX = 5;
 
 /**
  * Landing widget checkout: { name, email, method: ru|int, lang, pageUrl }.
- * Creates a pending widget contract (account is created after payment) and
+ * Free catalog items instead accept method=free and return { received, successUrl }.
+ * Paid checkout creates a pending widget contract (account is created after payment) and
  * returns { paymentUrl }. Errors carry a machine `error` code the widget maps to copy.
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
     const body = (await req.json().catch(() => null)) as CheckoutBody | null;
-    if (!body) return widgetJson({ error: "bad_request" }, { status: 400 });
+    if (!body || (body.website != null && typeof body.website !== "string")
+      || (body.name != null && typeof body.name !== "string") || typeof body.email !== "string"
+      || body.email.length > 320) return widgetJson({ error: "bad_request" }, { status: 400 });
     if ((body.website ?? "").trim()) return widgetJson({ error: "bad_request" }, { status: 400 });
 
     // Покупатель ждёт ответа на кнопке виджета: пишем, на что уходит время.
@@ -99,6 +104,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
 
     const locale = resolveWidgetLocale(widget.config, asWidgetLocale(body.lang));
+    if (catalog.product_kind === "free") {
+      if (!widget.active || !catalog.active || body.method !== "free" || body.catalogId !== catalog.id
+        || typeof body.checkoutAttemptId !== "string" || !uuidPattern.test(body.checkoutAttemptId)) {
+        return widgetJson({ error: "unavailable" }, { status: 409 });
+      }
+      if (/[<>]/.test(name)) return widgetJson({ error: "invalid_name" }, { status: 400 });
+      return await receiveFreeProduct(db, widget, {
+        id: body.checkoutAttemptId, email, name, locale, headers: req.headers,
+      });
+    }
     const method = body.method === "ru" || body.method === "int" ? body.method : null;
     if (!method) return widgetJson({ error: "unavailable" }, { status: 409 });
     // RUB checkout already knows the gateway and currency; neither external

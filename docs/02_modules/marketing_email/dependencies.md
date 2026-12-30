@@ -1,8 +1,8 @@
 ---
 id: 02_modules/marketing_email/dependencies
 title: Marketing Email Dependencies
-version: 1.24
-updated: 2026-12-25
+version: 1.25
+updated: 2026-12-31
 depends_on: [02_modules/admin_panel/spec, 02_modules/infra/spec, 02_modules/account_web/spec]
 code_refs:
   [
@@ -38,6 +38,8 @@ code_refs:
 ---
 
 ## 1. Зависит от
+
+- `account_web` — `freeWidget.ts` использует RPC бесплатной заявки, шаблон письма каталога и общий почтовый транспорт. Выдача не вызывает платёжные обработчики.
 
 - **`courses`** — Список автоцепочек читает интервалы уроков и срок завершения через nullable course_delay_days (дни, только отображение). Курсы используют тип автоматизации `course`, существующий редактор шагов и историю sends, включая отдельное завершающее письмо без учебного материала. `runEmailAutomations` вызывает отдельный `runCourseEmails` (content-тесты проходят очередь последовательно с прежними lease/ключами, normal/timed — по одному шагу); generic runner исключает `course_enrollment_id != null`. `sendMarketingEmail` принимает необязательный `idempotencyKey` (заголовок Resend и таймаут 20 с). Course runner считает абсолютный календарь, применяет RU-fallback, не использует рекламную отписку, но запрещает complained/suppressed. Статус `exhausted` и фаза `resting` цепочки не останавливают (`20261204180000`): отписка, жалоба и `suppressed` по-прежнему останавливают. Отмена связанного enrollment SQL-триггером останавливает письма курса.
 
