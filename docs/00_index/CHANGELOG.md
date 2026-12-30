@@ -1,7 +1,7 @@
 ---
 id: 00_index/CHANGELOG
 title: Documentation Changelog
-version: 3.171
+version: 3.172
 updated: 2026-12-31
 depends_on: [docs/_proposal]
 code_refs: [docs/_proposal.md]
@@ -9,6 +9,7 @@ code_refs: [docs/_proposal.md]
 
 ## Changelog
 
+- 2026-12-31 — Уточнены контракты бесплатной выдачи: GET виджета не ждёт гео, повтор UUID, точка отсчёта `mail_restart_at` и POST каталога. `account_web/spec.md`, `admin_panel/spec.md`, `marketing_email/spec.md`, `marketing_email/dependencies.md`.
 - 2026-12-31 — `account_web`, `admin_panel`, `marketing_email` (spec, dependencies, history). Бесплатные продукты и виджеты лендингов, повторная подписка и перезапуск цепочки. Миграция `20261231010000`.
 - 2026-12-30 — Уточнены устаревшие формулировки: продажа восьми практикумов больше не числится последующим этапом. `courses/spec.md`, `account_web/spec.md`, `account_web/lava_integration.md`.
 - 2026-12-30 — Восемь практикумов добавлены в каталог ЮKassa/Lava по 9950 ₽, каждый со своей автоцепочкой курса и виджетом лендинга. После оплаты стартует обычное прохождение. `account_web`, `admin_panel`, `courses`; миграция `20261230210000`.
