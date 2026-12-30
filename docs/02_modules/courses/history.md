@@ -1,7 +1,7 @@
 ---
 id: 02_modules/courses/history
 title: Courses History
-version: 1.6
+version: 1.7
 updated: 2026-12-30
 depends_on: [02_modules/courses/spec]
 code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql, supabase/migrations/20261230210000_practicum_payment_catalog.sql]
@@ -9,7 +9,7 @@ code_refs: [content/courses/month-health.review.md, content/courses/month-health
 
 ## 2026-12-30 — Практикумы продаются с лендинга
 
-Оплата восьми практикумов `month-*` запускает то же обычное прохождение, что и учебный курс: автоцепочка курса, письма, возврат отзывает прохождение этой оплаты.
+Оплата восьми практикумов `month-*` запускает то же обычное прохождение, что и учебный курс: автоцепочка курса, письма, возврат отзывает прохождение этой оплаты. Границы готовности больше не относят продажу этих практикумов к последующим этапам.
 
 ## 2026-12-25 — Старт курса после оплаты с лендинга
 

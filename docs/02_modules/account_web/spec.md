@@ -1,7 +1,7 @@
 ---
 id: 02_modules/account_web/spec
 title: Account Web (Личный кабинет) Spec
-version: 1.56
+version: 1.57
 updated: 2026-12-30
 depends_on: [02_modules/subscription/spec, 02_modules/profile/spec, 02_modules/i18n/spec, 02_modules/infra/spec]
 code_refs:
@@ -254,7 +254,7 @@ else                                →  fail-closed
 
 ## 6. Текущее состояние и планируемое
 
-Реализовано: OTT-цепочка, kill-switch, Realtime/foreground-подхват, модалки, профили шлюзов RU/INT (Lava/ЮKassa), ЮKassa recurring (save method + daily cron + revoke на cancel/wipe), разовая оплата вебинара/книги и восьми месячных курсов с виджета лендинга, цены по гео. Планируется: читалка книги; продажа практикумов и интенсивов; годовая периодичность Lava; чеки 54-ФЗ.
+Реализовано: OTT-цепочка, kill-switch, Realtime/foreground-подхват, модалки, профили шлюзов RU/INT (Lava/ЮKassa), ЮKassa recurring (save method + daily cron + revoke на cancel/wipe), разовая оплата вебинара/книги, восьми учебных курсов и восьми практикумов с виджета лендинга, цены по гео. Планируется: читалка книги; продажа интенсивов; годовая периодичность Lava; чеки 54-ФЗ.
 
 ## Отдельный урок без входа (21.11.2026)
 
