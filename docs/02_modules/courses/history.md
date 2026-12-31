@@ -1,11 +1,27 @@
 ---
 id: 02_modules/courses/history
 title: Courses History
-version: 1.7
-updated: 2026-12-30
+version: 1.10
+updated: 2026-12-31
 depends_on: [02_modules/courses/spec]
-code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql, supabase/migrations/20261230210000_practicum_payment_catalog.sql]
+code_refs: [content/courses/month-health.review.md, content/courses/month-health.json, supabase/migrations/20261117160000_courses_pilot.sql, supabase/migrations/20261117160100_month_health_content.sql, supabase/migrations/20261230210000_practicum_payment_catalog.sql, supabase/migrations/20261230220000_practicum_first_letter_yoga7.sql, supabase/migrations/20261231170000_intensive_payment_catalog.sql, supabase/migrations/20261231203000_intensive_intro_harmonizer_day.sql, supabase/migrations/20261231210000_neck_gi_male_strength_catalog.sql]
 ---
+
+## 2026-12-31 — Шея, ЖКТ и мужская сила продаются с лендинга
+
+Оплата практикума `month-neck` и курсов `yoga-gi` и `male-strength` запускает обычное прохождение своей автоцепочки. Возврат отзывает прохождение этой оплаты. Миграция `20261231210000`.
+
+## 2026-12-31 — Гармонизатор во вводных письмах интенсивов
+
+В русские вводные письма семи интенсивов, в блок «Расписание занятий» перед фразой «Каждый день в полночь», добавлен абзац про просмотр уроков в Гармонизаторе на вкладке «День». Ссылка `https://zamkovoi.yoga/hru/` кликабельна; под абзацем одна пустая строка. Письма на других языках не менялись. Миграция `20261231203000`.
+
+## 2026-12-31 — Интенсивы продаются с лендинга
+
+Оплата семи интенсивов `intensive-*` запускает обычное прохождение: календарь уроков, вводное и заключительное письма, возврат отзывает прохождение этой оплаты.
+
+## 2026-12-30 — Ссылка на курс «7 уровней» в первых письмах практикумов
+
+В первые письма семи практикумов, кроме «Месяц здоровья», между кнопкой первого урока и подписью добавлен абзац про онлайн-курс «7 уровней исцеления йогой». Ссылка оформлена как в письмах завершения; над и под абзацем одна пустая строка. Миграция `20261230220000`.
 
 ## 2026-12-30 — Практикумы продаются с лендинга
 
