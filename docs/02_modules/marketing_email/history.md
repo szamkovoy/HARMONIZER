@@ -1,7 +1,7 @@
 ---
 id: 02_modules/marketing_email/history
 title: Marketing Email History
-version: 1.60
+version: 1.61
 updated: 2026-12-31
 depends_on: [02_modules/marketing_email/spec]
 code_refs:
@@ -28,6 +28,10 @@ code_refs:
     supabase/migrations/20261021132659_email_campaign_send_status_backfill.sql,
   ]
 ---
+
+## 2026-12-31 — Текст бесплатной формы
+
+Из формы бесплатного продукта убрано системное сообщение о подписке. Правила подписки, повторной активации и отправки писем сохранены.
 
 ## 2026-12-31 — Повторная подписка с лендинга
 

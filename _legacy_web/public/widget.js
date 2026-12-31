@@ -17,7 +17,7 @@
   "use strict";
 
   var LOCALES = ["ru", "en", "de", "fr", "it", "es", "pt", "nl"];
-  var WIDGET_SCRIPT_VERSION = 2026123101;
+  var WIDGET_SCRIPT_VERSION = 2026123102;
   var counter = 0;
   /** Shared by every copy of this script on the page. Not kept after reload. */
   var PAID_RETURN_SLOT = "__hzPaidReturnId";
@@ -467,7 +467,6 @@
           card.appendChild(emailInput);
           break;
         case "button":
-          if (free && t.notice) card.appendChild(el("div", { className: "footer", text: t.notice }));
           card.appendChild(errNode);
           card.appendChild(button);
           break;

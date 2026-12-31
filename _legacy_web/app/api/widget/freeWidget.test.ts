@@ -62,7 +62,8 @@ describe("free widget server", () => {
     expect(data.elements.map((e: {type: string}) => e.type)).toEqual(["title","text","name","email","button","footer"]);
     expect(data.texts.button).toBeTruthy();
     if (lang === "ru") expect(data.texts.button).toBe("Получить");
-    expect(data.texts.notice).toBeTruthy();
+    expect(data.texts).not.toHaveProperty("notice");
+    expect(data.texts.retryLabel).toBeTruthy();
     expect(data.successUrl).toBeUndefined();
     expect(data.prices).toBeUndefined();
   });

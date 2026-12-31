@@ -701,12 +701,21 @@ describe("free form in the landing script", () => {
     elements: CHECKOUT_DATA.elements.filter(e => e.type !== "method"),
     texts: { ...CHECKOUT_DATA.texts, notice: "Subscription", button: "Get", retryLabel: "Again", thanksTitle: "Done", thanksBody: "Thank you" },
   };
+  it("ignores a cached subscription notice and preserves the optional custom footer", () => {
+    const page = renderWithBases(vi.fn(), ["https://a.test"], undefined, {
+      ...data,
+      elements: [...data.elements, { type: "footer", visible: true }],
+      texts: { ...data.texts, footer: "Custom footer" },
+    });
+    expect(findNode(page.host, n => n.textContent === "Subscription")).toBeNull();
+    expect(findNode(page.host, n => n.textContent === "Custom footer")).toBeTruthy();
+  });
+
   it("blocks double clicks, reuses the request on fallback and replaces the form inline", async () => {
     const page = renderWithBases(async url => {
       if (url.startsWith("https://a.test/")) throw new Error("offline");
       return { status: 200, json: async () => ({ received: true, successUrl: null }) };
     }, ["https://a.test", "https://b.test"], undefined, data);
-    expect(findNode(page.host, n => n.textContent === "Subscription")).toBeTruthy();
     pressPay(page.host);
     pressPay(page.host);
     await flushMicrotasks(20);
